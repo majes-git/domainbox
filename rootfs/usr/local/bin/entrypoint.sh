@@ -1,5 +1,6 @@
 #!/bin/bash
 # Provisions the domain on the first start, then starts all services.
+# "mgmt-proxy" only forwards HTTPS to the web interface of the DC container (service "mgmt").
 # "restore FILE" instead restores a dc-backup archive into an empty data directory.
 set -euo pipefail
 
@@ -11,6 +12,11 @@ ACL_OPTION="acl_xattr:security_acl_name = user.NTACL"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 log() { echo "[entrypoint] $*"; }
+
+if [[ "${1:-}" == mgmt-proxy ]]; then
+  until [[ -s /tls/tls.key && -s /tls/tls.crt ]]; do sleep 1; done
+  exec nginx -c /etc/nginx/mgmt.conf
+fi
 
 [[ -n "${REALM:-}" ]] || die "REALM is not set (e.g. ad.example.com)."
 [[ -n "${DOMAIN:-}" ]] || die "DOMAIN is not set (e.g. EXAMPLE)."
@@ -149,12 +155,14 @@ if [[ ! -e $WEB/tls.key ]]; then
 fi
 (umask 077; head -c 32 /dev/urandom | base64 > /run/web/secret)
 chown -R webui:nogroup "$WEB" /run/web
-chmod 700 "$WEB" /run/web /run/web/sessions; chmod 600 "$WEB/tls.key"
+mkdir -p /run/mgmt; chown webui:nogroup /run/mgmt
+chmod 700 "$WEB" /run/web /run/web/sessions /run/mgmt; chmod 600 "$WEB/tls.key"
 # The web interface must be able to traverse $STATE to its own directory, but not into private/
 chmod 755 "$STATE"; chmod 700 "$STATE/private"
 
 mkdir -p /backup; chmod 700 /backup
 unset ADMIN_PASSWORD
-export REALM=$REALM_LC DC_FQDN=$FQDN WEB_ADMIN_GROUP=${WEB_ADMIN_GROUP:-Domain Admins}
+[[ "${WEB_MGMT:-}" == true ]] || WEB_MGMT=false
+export WEB_MGMT REALM=$REALM_LC DC_FQDN=$FQDN WEB_ADMIN_GROUP=${WEB_ADMIN_GROUP:-Domain Admins}
 log "Starting: https://$DC_IP/ (web interface), DC $FQDN"
 exec supervisord -n -c /etc/supervisord.conf

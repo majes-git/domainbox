@@ -45,7 +45,23 @@ run `docker compose restart`.
 Like any other password, the one of `Administrator` expires after 42 days. You can change that under
 "Password policy", or for a single user with "Password never expires".
 
-**The container cannot be reached from the NAS itself.** This is how macvlan works and does not affect the PCs.
+**`DC_IP` cannot be reached from the NAS itself.** This is how macvlan works and does not affect the PCs.
+
+### Web interface on a second network interface
+
+If the NAS has several interfaces, for example `eth1` for the LAN and `eth0` for management, set `LAN_INTERFACE`
+to the LAN side (`eth1`). To open the web interface from the management network as well, add this to `.env`, with
+the address the NAS has on `eth0`:
+
+```sh
+COMPOSE_PROFILES=mgmt
+MGMT_IP=192.168.100.5
+MGMT_PORT=8443
+```
+
+After `docker compose up -d` it is available at `https://<MGMT_IP>:8443/`, and still at `https://<DC_IP>/`. Only
+the web interface is published there. The domain controller stays on the LAN, because a second address in DNS
+would make PCs contact the wrong one. If the NAS has a firewall, allow the port there.
 
 ## Adding a Windows 11 PC
 

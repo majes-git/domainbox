@@ -6,7 +6,7 @@ FROM ${BASE_IMAGE}
 # CVE-2026-125632 and others. The build fails if the package mirror only offers older packages.
 RUN apk add --no-cache \
       "samba-dc>=4.23.15" samba-client py3-samba \
-      krb5 chrony bind-tools openssl supervisor tini tzdata acl attr bash \
+      krb5 chrony bind-tools nginx openssl supervisor tini tzdata acl attr bash \
       py3-flask py3-flask-babel py3-flask-wtf py3-gunicorn \
  && adduser -S -D -H -h /nonexistent -s /sbin/nologin -G nogroup webui \
  && rm -f /etc/samba/smb.conf

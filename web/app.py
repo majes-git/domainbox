@@ -10,6 +10,7 @@ from flask import Flask, abort, flash, g, redirect, render_template, request, se
 from flask_babel import Babel, format_date, format_datetime, get_locale, gettext as _
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from samba import NTSTATUSError
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import auth
 import printers as printing
@@ -33,7 +34,7 @@ def select_language():
     return chosen if chosen in LANGUAGES else request.accept_languages.best_match(LANGUAGES, "en")
 
 
-def create_app():
+def create_app(behind_proxy=False):
     logging.basicConfig(level=logging.INFO, format="[web] %(asctime)s %(message)s")
     app = Flask(__name__)
     app.config.update(
@@ -43,6 +44,8 @@ def create_app():
         MAX_CONTENT_LENGTH=1024 * 1024, WTF_CSRF_TIME_LIMIT=None,
         BABEL_DEFAULT_TIMEZONE=os.environ.get("TZ") or "UTC",
         REALM=os.environ["REALM"], DC_FQDN=os.environ["DC_FQDN"], DC_IP=os.environ.get("DC_IP", ""))
+    if behind_proxy:  # only for the instance on the socket, where nginx always sets these headers
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
     CSRFProtect(app)
     Babel(app, locale_selector=select_language)
 
