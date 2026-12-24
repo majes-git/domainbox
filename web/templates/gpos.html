@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Group policies') }}{% endblock %}
+{% block content %}
+<h1>{{ _('Group policies') }}</h1>
+<div class="table-responsive"><table class="table table-hover align-middle">
+  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Applies to') }}</th><th>{{ _('Status') }}</th></tr></thead>
+  <tbody>{% for x in items %}<tr><td><a href="{{ url_for('gpo', gid=x.id) }}">{{ x.name }}</a></td><td>{% for l in x.links %}{{ l.label }}{{ ', ' if not loop.last }}{% else %}<span class="text-body-secondary">{{ _('not linked') }}</span>{% endfor %}</td><td>{% if x.enabled %}<span class="badge text-bg-success">{{ _('Active') }}</span>{% else %}<span class="badge text-bg-secondary">{{ _('Disabled') }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+<section><h2>{{ _('Create policy') }}</h2>
+  <form method="post" class="row g-2">{{ m.csrf() }}<div class="col"><input class="form-control" name="name" value="{{ form.name or '' }}" placeholder="{{ _('Name, for example Office PCs') }}" aria-label="{{ _('Name') }}" required maxlength="100" autocomplete="off"></div><div class="col-auto"><button class="btn btn-primary">{{ _('Create') }}</button></div></form></section>
+{% endblock %}

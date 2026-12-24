@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Printers') }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ _('Printers') }}</h1><a class="btn btn-primary" href="{{ url_for('printer') }}">{{ _('Add printer') }}</a></div>
+<p class="lead-text">{{ _('These printers are set up on the Windows PCs at the next restart. PCs print directly to the device.') }}</p>
+{% if gpo and not gpo.enabled %}<div class="alert alert-warning">{{ _('Policy “%(name)s” is disabled, printers are not deployed.', name=gpo.name) }} <a class="alert-link" href="{{ url_for('gpo', gid=gpo.id) }}">{{ _('Go to policy') }}</a></div>{% endif %}
+{% if gpo and not gpo.links %}<div class="alert alert-warning">{{ _('Policy “%(name)s” is not linked, printers are not deployed.', name=gpo.name) }} <a class="alert-link" href="{{ url_for('gpo', gid=gpo.id) }}">{{ _('Go to policy') }}</a></div>{% endif %}
+<div class="table-responsive"><table class="table table-hover align-middle">
+  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Address') }}</th><th>{{ _('Connection') }}</th><th>{{ _('Location') }}</th><th>{{ _('PCs') }}</th></tr></thead>
+  <tbody>{% for p in items %}<tr><td><a href="{{ url_for('printer', pid=p.id) }}">{{ p.name }}</a></td><td class="text-break">{{ p.address }}</td><td>{{ 'IPP' if p.type == 'ipp' else 'TCP/IP' }}{% if p.driver %} <span class="text-body-secondary small">{{ p.driver }}</span>{% endif %}</td><td>{{ p.location }}</td><td>{% for t in p.targets %}{{ short(t) }}{{ ', ' if not loop.last }}{% else %}{{ _('all') }}{% endfor %}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-body-secondary">{{ _('No printers yet.') }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

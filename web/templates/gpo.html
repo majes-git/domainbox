@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ x.name }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ x.name }} {% if not x.enabled %}<span class="badge text-bg-secondary">{{ _('Disabled') }}</span>{% endif %}</h1>
+  <div class="actions">{% if x.enabled %}{{ m.action('disable', _('Disable')) }}{% else %}{{ m.action('enable', _('Enable')) }}{% endif %}
+  {% if not x.default %}{{ m.action('delete', _('Delete'), 'outline-danger', _('Delete policy “%(name)s” with all its settings and links?', name=x.name)) }}{% endif %}</div></div>
+{% if x.name == printer_gpo %}<div class="alert alert-info">{{ _('This policy deploys the printers and is managed there.') }} <a class="alert-link" href="{{ url_for('printers') }}">{{ _('Go to printers') }}</a></div>{% endif %}
+{% if x.default %}<div class="alert alert-info">{{ _('This is a default policy of the domain. Better create a new policy for your own settings.') }}</div>{% endif %}
+<section><h2>{{ _('Applies to') }}</h2>
+  <ul class="list-group mb-3">{% for l in x.links %}<li class="list-group-item d-flex justify-content-between align-items-center"><span>{{ l.label }}{% if l.enforced %} <span class="badge text-bg-primary">{{ _('Enforced') }}</span>{% endif %}{% if l.disabled %} <span class="badge text-bg-secondary">{{ _('Link disabled') }}</span>{% endif %}</span>{{ m.action('unlink', _('Remove'), extra={'target': l.dn}) }}</li>
+  {% else %}<li class="list-group-item text-body-secondary">{{ _('Not linked yet, the policy has no effect anywhere.') }}</li>{% endfor %}</ul>
+  <form method="post" class="row g-2 align-items-center">{{ m.csrf() }}<input type="hidden" name="action" value="link">
+    <div class="col-md"><select class="form-select" name="target" aria-label="{{ _('Organizational unit') }}">{% for t in targets %}<option value="{{ t.dn }}">{{ t.label }}</option>{% endfor %}</select></div>
+    <div class="col-auto">{{ m.check('enforced', _('Enforce')) }}</div><div class="col-auto"><button class="btn btn-outline-secondary">{{ _('Link') }}</button></div></form></section>
+<ul class="nav nav-tabs mt-4">{% for k, v in [('machine', _('Computer')), ('user', _('User'))] %}<li class="nav-item"><a class="nav-link {{ 'active' if k == side }}" href="{{ url_for('gpo', gid=x.id, side=k) }}">{{ v }}</a></li>{% endfor %}</ul>
+<form method="post" class="settings">{{ m.csrf() }}<input type="hidden" name="action" value="settings"><input type="hidden" name="side" value="{{ side }}">
+  {% for category, rows in categories.items() %}<h2>{{ category }}</h2>
+  {% for p, value in rows %}<div class="setting">
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="on-{{ p.id }}" name="on_{{ p.id }}" value="1"{{ ' checked' if value is not none }}><label class="form-check-label" for="on-{{ p.id }}">{{ p.title }}</label>{% if p.help %}<div class="form-text mt-0">{{ p.help }}</div>{% endif %}</div>
+    {% if p.kind == 'number' %}<div class="input-group"><input class="form-control" type="number" name="value_{{ p.id }}" min="{{ p.low }}" max="{{ p.high }}" value="{{ value if value is not none else p.default }}" aria-label="{{ p.title }}"><span class="input-group-text">{{ p.unit }}</span></div>
+    {% elif p.kind == 'text' %}<input class="form-control wide" name="value_{{ p.id }}" value="{{ value or '' }}" aria-label="{{ p.title }}">{% endif %}
+  </div>{% endfor %}{% endfor %}
+  <button class="btn btn-primary mt-3">{{ _('Save settings') }}</button>
+</form>
+<section><h2>{{ _('More registry values') }}</h2>
+  {% if extra %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>{{ _('Key') }}</th><th>{{ _('Name') }}</th><th>{{ _('Value') }}</th><th></th></tr></thead><tbody>
+  {% for e in extra %}<tr><td class="text-break">{{ e.key }}</td><td>{{ e.name }}</td><td class="text-break">{{ e.data }} <span class="text-body-secondary small">{{ e.type }}</span></td><td class="text-end">{{ m.action('remove-value', _('Remove'), extra={'side': side, 'key': e.key, 'name': e.name}) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  <form method="post" class="row g-3">{{ m.csrf() }}<input type="hidden" name="action" value="value"><input type="hidden" name="side" value="{{ side }}">
+    {{ m.field('key', _('Key'), required=true, col='col-12', help=_('%(root)s, for example %(key)s', root='HKEY_LOCAL_MACHINE' if side == 'machine' else 'HKEY_CURRENT_USER', key='Software\\Policies\\Mozilla\\Firefox')) }}
+    {{ m.field('name', _('Value name'), required=true, col='col-md-4') }}
+    <div class="col-md-4"><label class="form-label" for="f-type">{{ _('Type') }}</label><select class="form-select" id="f-type" name="type">{% for t in types %}<option>{{ t }}</option>{% endfor %}</select></div>
+    {{ m.field('data', _('Value'), col='col-md-4') }}
+    <div class="col-12"><button class="btn btn-outline-secondary">{{ _('Set value') }}</button></div></form></section>
+{% endblock %}

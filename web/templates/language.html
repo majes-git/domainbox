@@ -1,0 +1,8 @@
+<div class="dropdown">
+  <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ _('Language') }}: {{ languages[language] }}"><i class="bi bi-translate"></i> {{ language|upper }}</button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    {% for code, name in languages.items() %}
+    <li><a class="dropdown-item{{ ' active' if code == language }}" href="{{ url_for('language', code=code) }}" hreflang="{{ code }}" lang="{{ code }}">{{ name }}</a></li>
+    {% endfor %}
+  </ul>
+</div>

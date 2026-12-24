@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Users') }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ _('Users') }}</h1>{{ m.search(q, _('Search users')) }}<a class="btn btn-primary" href="{{ url_for('user_new') }}">{{ _('Create user') }}</a></div>
+<div class="table-responsive"><table class="table table-hover align-middle">
+  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Logon name') }}</th><th>{{ _('Email') }}</th><th>{{ _('Location in directory') }}</th><th>{{ _('Last sign-in') }}</th><th>{{ _('Status') }}</th></tr></thead>
+  <tbody>{% for u in items %}
+    <tr><td><a href="{{ url_for('user', guid=u.guid) }}">{{ u.name }}</a></td><td>{{ u.account }}</td><td>{{ u.mail }}</td><td>{{ u.parent }}</td><td>{{ u.last_logon|day }}</td><td>{{ m.status(u) }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-body-secondary">{{ _('No user found.') }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

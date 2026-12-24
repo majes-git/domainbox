@@ -1,0 +1,41 @@
+services:
+  dc:
+    build: .
+    image: domainbox:latest
+    container_name: domainbox
+    hostname: ${DC_HOSTNAME:-dc1}
+    restart: unless-stopped
+    stop_grace_period: 1m
+    environment:
+      REALM: ${REALM:?REALM is missing in .env}
+      DOMAIN: ${DOMAIN:?DOMAIN is missing in .env}
+      DC_IP: ${DC_IP:?DC_IP is missing in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DNS_FORWARDER: ${DNS_FORWARDER:-}
+      NTP_ALLOW: ${LAN_SUBNET}
+      WEB_ADMIN_GROUP: ${WEB_ADMIN_GROUP:-Domain Admins}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data/samba:/var/lib/samba
+      - ./data/backup:/backup
+    logging:
+      options:
+        max-size: 10m
+        max-file: "5"
+    networks:
+      lan:
+        ipv4_address: ${DC_IP}
+
+# macvlan gives the DC its own address on the LAN. Ports 53, 443 and 445 therefore do not
+# clash with services on the NAS, and Windows sees an ordinary host.
+networks:
+  lan:
+    driver: macvlan
+    driver_opts:
+      parent: ${LAN_INTERFACE:?LAN_INTERFACE is missing in .env}
+    ipam:
+      config:
+        - subnet: ${LAN_SUBNET:?LAN_SUBNET is missing in .env}
+          gateway: ${LAN_GATEWAY:?LAN_GATEWAY is missing in .env}
+          ip_range: ${DC_IP}/32

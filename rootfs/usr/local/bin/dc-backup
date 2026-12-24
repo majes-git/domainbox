@@ -1,0 +1,26 @@
+#!/bin/bash
+# Backs up the domain to /backup. "--daily": once a day at 02:30.
+set -uo pipefail
+umask 077
+KEEP=${BACKUP_KEEP:-14}
+[[ "$KEEP" =~ ^[1-9][0-9]*$ ]] || KEEP=14
+
+run() {
+  local tmp; tmp=$(mktemp -d /backup/.tmp.XXXXXX) || return 1
+  if samba-tool domain backup offline --targetdir="$tmp" > "$tmp/log" 2>&1 && chmod 600 "$tmp"/samba-backup-*.tar.bz2 && mv "$tmp"/samba-backup-*.tar.bz2 /backup/; then
+    rm -rf "$tmp"
+    ls -1t /backup/samba-backup-*.tar.bz2 | tail -n +$((KEEP+1)) | xargs -r rm -f --
+    echo "[backup] ok: $(ls -1t /backup/samba-backup-*.tar.bz2 | head -1)"
+  else
+    echo "[backup] FAILED:"; tail -n 20 "$tmp/log"; rm -rf "$tmp"; return 1
+  fi
+}
+
+if [[ "${1:-}" == --daily ]]; then
+  rm -rf /backup/.tmp.*
+  while true; do
+    sleep $(( ( $(date -d "02:30" +%s) - $(date +%s) + 86400 - 1 ) % 86400 + 1 ))
+    run
+  done
+fi
+run

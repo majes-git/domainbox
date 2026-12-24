@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Computers') }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ _('Computers') }}</h1>{{ m.search(q, _('Search computers')) }}<button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#new">{{ _('Prepare computer') }}</button></div>
+<div class="collapse{{ ' show' if form }}" id="new"><section>
+  <p>{{ _('Joining the domain creates the computer account automatically. Prepare it if the PC should be in a specific organizational unit right away.') }}</p>
+  <form method="post" class="row g-3">{{ m.csrf() }}
+    {{ m.field('name', _('Computer name'), form.name, required=true) }}{{ m.field('description', _('Description'), form.description) }}{{ m.container_select(containers, form.parent or containers[1].dn) }}
+    <div class="col-12"><button class="btn btn-primary">{{ _('Create') }}</button></div>
+  </form></section></div>
+<div class="table-responsive"><table class="table table-hover align-middle">
+  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Operating system') }}</th><th>{{ _('Description') }}</th><th>{{ _('Location in directory') }}</th><th>{{ _('Last sign-in') }}</th><th>{{ _('Status') }}</th></tr></thead>
+  <tbody>{% for c in items %}<tr><td><a href="{{ url_for('computer', guid=c.guid) }}">{{ c.name }}</a></td><td>{{ c.os }} {{ c.os_version }}</td><td>{{ c.description }}</td><td>{{ c.parent }}</td><td>{{ c.last_logon|day }}</td><td>{% if c.is_dc %}<span class="badge text-bg-primary">{{ _('Domain controller') }}</span>{% else %}{{ m.status(c) }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-body-secondary">{{ _('No computer found.') }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

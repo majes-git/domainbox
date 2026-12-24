@@ -1,0 +1,18 @@
+#!/usr/bin/python3 -I
+"""Checks DNS, Kerberos, LDAP, SMB and the web interface."""
+import os
+import socket
+import subprocess
+import sys
+
+for name, port in (("Kerberos", 88), ("LDAP", 389), ("SMB", 445), ("Web", 443)):
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=3).close()
+    except OSError as exc:
+        sys.exit(f"{name} (port {port}) does not respond: {exc}")
+query = subprocess.run(
+    ["host", "-W", "3", "-t", "SRV", f"_ldap._tcp.{os.environ['REALM']}", "127.0.0.1"],
+    capture_output=True, text=True)
+if "has SRV record" not in query.stdout:
+    sys.exit("DNS returns no SRV record for the domain")
+print("ok")

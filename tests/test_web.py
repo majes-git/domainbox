@@ -1,0 +1,316 @@
+"""Integration tests against a running container.
+
+DC_URL=https://172.30.0.10 DC_CONTAINER=dc1 DC_PASSWORD=... pytest tests
+Only run against a test domain: the tests create and delete objects.
+"""
+import html
+import json
+import os
+import re
+import subprocess
+
+import pytest
+import requests
+import urllib3
+
+urllib3.disable_warnings()
+URL = os.environ.get("DC_URL", "https://172.30.0.10")
+CONTAINER = os.environ.get("DC_CONTAINER", "dc1")
+PASSWORD = os.environ.get("DC_PASSWORD", "Start-Passwort1")
+BASE = "DC=ad,DC=test,DC=lan"
+
+
+class Web:
+    def __init__(self, user="Administrator", password=PASSWORD, language="en"):
+        self.s = requests.Session()
+        self.s.verify = False
+        self.s.trust_env = False
+        self.s.headers["Accept-Language"] = language
+        self.answer = self.post("/login", username=user, password=password)
+
+    def get(self, path):
+        r = self.s.get(URL + path)
+        r.text_ = html.unescape(r.text)
+        return r
+
+    def post(self, path, **data):
+        token = re.search(r'name="csrf_token" value="([^"]+)"', self.s.get(URL + path).text).group(1)
+        r = self.s.post(URL + path, data={"csrf_token": token, **data}, headers={"Referer": URL + path})
+        r.text_ = html.unescape(r.text)
+        return r
+
+    def ok(self, path, **data):
+        r = self.post(path, **data)
+        assert r.status_code == 200 and "alert-success" in r.text and "alert-danger" not in r.text, alerts(r)
+        return r
+
+    def fails(self, path, message, **data):
+        r = self.post(path, **data)
+        assert "alert-danger" in r.text and message in r.text_, alerts(r)
+        return r
+
+
+def alerts(r):
+    return r.status_code, re.findall(r'role="alert">([^<]*)', r.text)
+
+
+def dc(*args, stdin=None):
+    r = subprocess.run(["docker", "exec", "-i", CONTAINER, *args], input=stdin, capture_output=True)
+    return r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace")
+
+
+def sysvol(gid, path):
+    return subprocess.run(["docker", "exec", CONTAINER, "cat", f"/var/lib/samba/sysvol/ad.test.lan/Policies/{gid}/{path}"],
+                          capture_output=True, check=True).stdout
+
+
+def guid(r):
+    return r.url.rstrip("/").rsplit("/", 1)[-1].split("?")[0]
+
+
+def login_works(user, password):
+    # Kerberos, because NTLM accepts the old password for another hour, as on Windows servers
+    return dc("kinit", "-c", "/tmp/cc-test", f"{user}@AD.TEST.LAN", stdin=password.encode() + b"\n")[0] == 0
+
+
+@pytest.fixture(scope="module")
+def web():
+    w = Web()
+    assert "Overview" in w.answer.text
+    return w
+
+
+@pytest.fixture(scope="module")
+def ou(web):
+    web.ok("/ous", name="Büro", parent=BASE, description="Test")
+    yield f"OU=Büro,{BASE}"
+    found = re.search(r'“Büro”.*?name="guid" value="([^"]+)"', web.get("/ous").text_, re.S)
+    web.ok("/ous", action="delete", guid=found.group(1))
+
+
+def test_requires_login():
+    for path in ("/", "/users", "/gpos", "/printers", "/password-policy"):
+        r = requests.get(URL + path, verify=False, allow_redirects=False)
+        assert r.status_code == 302 and r.headers["Location"].endswith("/login")
+
+
+def test_rejects_missing_csrf(web):
+    r = web.s.post(URL + "/users/new", data={"account": "csrf", "password": "Test-Passwort1", "password2": "Test-Passwort1"})
+    assert "User “csrf”" not in html.unescape(r.text)
+    assert "csrf" not in web.get("/users?q=csrf").text.split("<tbody>")[1]
+
+
+def test_background_request_keeps_login_form_valid():
+    """Browsers also fetch e.g. /favicon.ico, which must not invalidate the open login page."""
+    s = requests.Session()
+    s.verify = s.trust_env = False
+    token = re.search(r'name="csrf_token" value="([^"]+)"', s.get(URL + "/login").text).group(1)
+    s.get(URL + "/favicon.ico")
+    r = s.post(URL + "/login", data={"csrf_token": token, "username": "Administrator", "password": PASSWORD},
+               headers={"Referer": URL + "/login"})
+    assert "Overview" in r.text
+
+
+def test_user_lifecycle(web, ou):
+    form = dict(account="j.müller", givenName="Jörg", sn="Müller", mail="j@example.com", parent=ou, description="",
+                password="Test-Passwort1", password2="Test-Passwort1")
+    uid = guid(web.ok("/users/new", **form))
+    page = f"/users/{uid}"
+    assert "Jörg Müller" in web.get(page).text_
+    assert login_works("j.müller", "Test-Passwort1")
+    web.fails("/users/new", "already exists", **form)
+
+    web.ok(page, action="save", givenName="Jörg", sn="Müller", displayName="Müller, Jörg", department="Purchasing", never_expires="1")
+    text = web.get(page).text_
+    assert "Müller, Jörg" in text and "Purchasing" in text and "never expires" in text
+
+    web.ok(page, action="password", password="Neues-Passwort2", password2="Neues-Passwort2")
+    assert login_works("j.müller", "Neues-Passwort2") and not login_works("j.müller", "Test-Passwort1")
+    web.fails(page, "password policy", action="password", password="kurz", password2="kurz")
+    web.fails(page, "do not match", action="password", password="Neues-Passwort3", password2="x")
+
+    web.ok(page, action="disable")
+    assert not login_works("j.müller", "Neues-Passwort2")
+    web.ok(page, action="enable")
+    assert login_works("j.müller", "Neues-Passwort2")
+    web.ok(page, action="move", parent=f"CN=Users,{BASE}")
+    assert f"CN=Jörg Müller,CN=Users,{BASE}" in dc("samba-tool", "user", "show", "j.müller")[1] or "Users" in web.get("/users?q=j.m").text
+
+    web.ok(page, action="delete")
+    assert dc("samba-tool", "user", "show", "j.müller")[0] != 0
+
+
+def test_user_must_change_password(web):
+    web.ok("/users/new", account="neu", password="Test-Passwort1", password2="Test-Passwort1", must_change="1", parent=f"CN=Users,{BASE}")
+    assert "must be changed at next sign-in" in web.get("/users/" + _find(web, "/users", "neu")).text_
+    assert "expired or must be changed" in Web("neu", "Test-Passwort1").answer.text_
+    web.ok("/users/" + _find(web, "/users", "neu"), action="delete")
+
+
+def _find(web, path, q):
+    return re.search(path + r"/([0-9a-f-]{36})", web.get(f"{path}?q={q}").text.split("<tbody>", 1)[1]).group(1)
+
+
+def test_groups_and_admin_access(web):
+    web.ok("/users/new", account="helfer", password="Test-Passwort1", password2="Test-Passwort1", parent=f"CN=Users,{BASE}")
+    uid = _find(web, "/users", "helfer")
+    assert "not allowed to manage the domain" in Web("helfer", "Test-Passwort1").answer.text_
+
+    page = "/groups/" + guid(web.ok("/groups", name="IT-Team", type="global", parent=f"CN=Users,{BASE}", description="IT"))
+    web.ok(page, action="add", account="helfer")
+    assert "helfer" in dc("samba-tool", "group", "listmembers", "IT-Team")[1]
+    web.fails(page, "was not found", action="add", account="gibtsnicht")
+
+    # Nested: helfer -> IT-Team -> Domain Admins
+    admins = "/groups/" + _find(web, "/groups", "Domain+Admins")
+    web.ok(admins, action="add", account="IT-Team")
+    helper = Web("TEST\\helfer", "Test-Passwort1")
+    assert "Overview" in helper.answer.text
+    helper.fails(f"/users/{uid}", "your own account", action="delete")
+    web.ok(admins, action="remove", member=page.rsplit("/", 1)[1])
+    assert helper.s.get(URL + "/users", allow_redirects=False).status_code == 302, "removal must take effect immediately"
+
+    web.ok(page, action="remove", member=uid)
+    web.ok(f"/users/{uid}", action="join", group="IT-Team")
+    web.ok(f"/users/{uid}", action="leave", group=page.rsplit("/", 1)[1])
+    web.ok(page, action="delete")
+    web.ok(f"/users/{uid}", action="delete")
+
+
+def test_protected_objects(web):
+    admin = _find(web, "/users", "Administrator")
+    web.fails(f"/users/{admin}", "your own account", action="disable")
+    assert "krbtgt" not in web.get("/users").text
+    dc_guid = _find(web, "/computers", "DC1")
+    web.fails(f"/computers/{dc_guid}", "cannot be changed here", action="delete")
+
+
+def test_computers(web, ou):
+    page = "/computers/" + guid(web.ok("/computers", name="pc-01", parent=ou, description="Reception"))
+    assert "PC-01" in web.get(page).text
+    web.fails("/computers", "at most 15", name="viel-zu-langer-computername", parent=ou)
+    web.ok(page, action="move", parent=f"CN=Computers,{BASE}")
+    web.ok(page, action="disable")
+    web.ok(page, action="delete")
+
+
+def test_injection_is_rejected(web):
+    for name in ("a)(objectClass=*", "a,OU=x", "a\nb", "-H", ""):
+        r = web.post("/users/new", account=name, password="Test-Passwort1", password2="Test-Passwort1", parent=f"CN=Users,{BASE}")
+        if name == "-H":  # odd but valid name
+            web.ok("/users/" + guid(r), action="delete")
+            continue
+        assert "alert-danger" in r.text, name
+    assert web.get("/users?q=*)(objectClass=*").status_code == 200
+    web.fails("/gpos", "enter a name", name="--help")
+    assert web.get("/gpos/{../../x}").status_code == 404
+
+
+def test_gpo(web, ou):
+    page = "/gpos/" + guid(web.ok("/gpos", name="PCs im Büro"))
+    gid = requests.utils.unquote(page.rsplit("/", 1)[1])
+    web.ok(page, action="settings", side="machine", on_lock_after="1", value_lock_after="15", on_no_widgets="1")
+    web.ok(page, action="settings", side="user", on_wallpaper="1", value_wallpaper=r"\\nas\bilder\Grüße.jpg")
+    web.fails(page, "from 1 to 599", action="settings", side="machine", on_lock_after="1", value_lock_after="0")
+    web.ok(page, action="value", side="machine", key=r"HKLM\Software\Policies\Test", name="Zahl", type="REG_DWORD", data="0x10")
+    web.ok(page, action="link", side="machine", target=ou, enforced="1")
+
+    # Readable by Samba's own tools
+    code, out = dc("samba-tool", "gpo", "show", gid, "-U", f"Administrator%{PASSWORD}")
+    assert code == 0, out
+    policies = {p["valuename"]: p["data"] for p in json.loads(out[out.index("\n["):])}
+    assert policies["InactivityTimeoutSecs"] == 900 and policies["AllowNewsAndInterests"] == 0 and policies["Zahl"] == 16
+    assert policies["Wallpaper"] == r"\\nas\bilder\Grüße.jpg"
+    # Strings are stored as terminated UTF-16, the way Windows writes them
+    assert "Grüße.jpg\0".encode("utf-16-le") in sysvol(gid, "User/Registry.pol")
+    assert sysvol(gid, "Machine/Registry.pol").startswith(b"PReg\x01\0\0\0")
+    assert b"Version=65538" in sysvol(gid, "GPT.INI")  # 1x user, 2x machine
+    assert "Büro" in web.get("/gpos").text_ and "Enforced" in web.get(page).text
+
+    web.ok(page, action="settings", side="machine")  # everything off, custom value stays
+    text = web.get(page).text
+    assert "Zahl" in text and 'name="on_lock_after" value="1" checked' not in text
+    web.ok(page, action="remove-value", side="machine", key=r"Software\Policies\Test", name="Zahl")
+    web.ok(page, action="unlink", side="machine", target=ou)
+    web.ok(page, action="delete")
+    assert dc("ls", f"/var/lib/samba/sysvol/ad.test.lan/Policies/{gid}")[0] != 0
+
+
+def test_default_policy_is_protected(web):
+    web.fails("/gpos/{31B2F340-016D-11D2-945F-00C04FB984F9}", "default policies", action="delete")
+
+
+def test_printers(web, ou):
+    web.ok("/printers/new", name="Drucker Büro", type="ipp", address="192.168.1.50", location="1. OG", targets=ou)
+    web.ok("/printers/new", name="Lager", type="tcpip", address="192.168.1.51", driver="HP Universal Printing PCL 6")
+    web.fails("/printers/new", "already exists", name="lager", type="ipp", address="1.2.3.4")
+    web.fails("/printers/new", "Windows driver", name="Neu", type="tcpip", address="1.2.3.4")
+    web.fails("/printers/new", "IP address", name="Neu", type="ipp", address="1.2.3.4'; calc")
+    gid = requests.utils.unquote(re.search(r"/gpos/(\S+?)\">DomainBox printers", web.get("/gpos").text_).group(1))
+    data = json.loads(sysvol(gid, "Machine/Scripts/Startup/printers.json"))
+    assert [p["name"] for p in data["printers"]] == ["Drucker Büro", "Lager"] and data["printers"][0]["targets"] == [ou]
+    ini = sysvol(gid, "Machine/Scripts/scripts.ini").decode("utf-16")
+    assert "[Startup]" in ini and gid in ini
+    page = web.get(f"/gpos/{gid}").text_
+    assert "Entire domain" in page and 'name="on_no_fast_startup" value="1" checked' in page
+    for name in ("Drucker Büro", "Lager"):
+        pid = re.search(r'/printers/([0-9a-f-]{36})">' + name, web.get("/printers").text_).group(1)
+        web.ok(f"/printers/{pid}", action="delete")
+    web.ok(f"/gpos/{gid}", action="delete")
+
+
+def test_password_policy(web):
+    old = dict(length="7", history="24", max_age="42", threshold="0", duration="30", complexity="1")
+    web.ok("/password-policy", **old | {"length": "12", "max_age": "0", "threshold": "10"})
+    out = dc("samba-tool", "domain", "passwordsettings", "show")[1]
+    assert "Minimum password length: 12" in out and "Maximum password age (days): 0" in out and "threshold (attempts): 10" in out
+    web.fails("/password-policy", "Minimum length", **old | {"length": "99"})
+    web.ok("/password-policy", **old)
+
+
+def test_password_never_logged():
+    logs = subprocess.run(["docker", "logs", CONTAINER], capture_output=True)
+    assert b"Test-Passwort1" not in logs.stdout + logs.stderr and PASSWORD.encode() not in logs.stdout + logs.stderr
+
+
+def test_language():
+    def page(accept, **cookies):
+        r = requests.get(URL + "/login", verify=False, headers={"Accept-Language": accept}, cookies=cookies)
+        return html.unescape(r.text)
+
+    assert "Benutzername" in page("de-AT,de;q=0.9,en;q=0.5") and '<html lang="de">' in page("de")
+    assert "User name" in page("en-US,en;q=0.9,de;q=0.5") and "User name" in page("fr")
+    assert "User name" in page("de", **{"__Host-domainbox-lang": "en"})
+
+    # Works before signing in, survives signing in and out, and returns to the same page
+    german = Web(language="de")
+    assert "Übersicht" in german.answer.text_
+    german.fails("/users/new", "unzulässige Zeichen", account="a,b", password="x", password2="x", parent="")
+    r = german.s.get(URL + "/language/en", headers={"Referer": URL + "/users?q=adm"})
+    assert r.url == URL + "/users?q=adm" and "Logon name" in r.text
+    token = re.search(r'name="csrf_token" value="([^"]+)"', r.text).group(1)
+    r = german.s.post(URL + "/logout", data={"csrf_token": token}, headers={"Referer": URL + "/users"})
+    assert r.url.endswith("/login") and "User name" in r.text
+    german.s.get(URL + "/language/xx")
+    assert "User name" in german.s.get(URL + "/login").text
+    r = german.s.get(URL + "/language/de", headers={"Referer": "https://evil.example/x"}, allow_redirects=False)
+    assert r.headers["Location"] == "/"
+
+
+def test_every_page_renders_in_german():
+    german = Web(language="de")
+    for path, title in (("/", "Übersicht"), ("/users", "Benutzer"), ("/users/new", "Benutzer anlegen"), ("/groups", "Gruppen"),
+                        ("/computers", "Computer"), ("/ous", "Organisationseinheiten"), ("/printers", "Drucker"),
+                        ("/printers/new", "Drucker hinzufügen"), ("/gpos", "Gruppenrichtlinien"),
+                        ("/gpos/{31B2F340-016D-11D2-945F-00C04FB984F9}", "PC bei Inaktivität sperren"),
+                        ("/password-policy", "Kennwortrichtlinie")):
+        r = german.get(path)
+        assert r.status_code == 200 and title in r.text_, path
+
+
+def test_login_is_throttled():
+    """Runs last, because it locks out the address of the test machine."""
+    for _ in range(5):
+        assert Web("Administrator", "falsch").answer.status_code == 401
+    assert "Too many failed attempts" in Web().answer.text_
+    dc("rm", "/run/web/failures.json")

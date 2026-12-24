@@ -1,0 +1,37 @@
+h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: 1rem; }
+h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: .75rem; }
+section { max-width: 52rem; margin-top: 2rem; }
+.layout { display: flex; }
+.sidebar { --bs-offcanvas-width: 16rem; }
+.sidebar .nav-link { color: inherit; padding: .5rem .75rem; }
+.sidebar .nav-link.active { color: var(--bs-white); }
+main { flex: 1; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.head h1 { margin: 0; margin-right: auto; }
+.head .badge { font-size: .75rem; vertical-align: middle; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.search { width: 16rem; }
+.narrow, .lead-text { max-width: 52rem; }
+.lead-text { color: var(--bs-secondary-color); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1.5rem; margin: 0; max-width: 52rem; }
+.facts dt { font-weight: 400; color: var(--bs-secondary-color); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.steps li { margin-bottom: .5rem; }
+.counts { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; }
+.counts a { display: grid; color: inherit; text-decoration: none; }
+.counts a:hover span { text-decoration: underline; }
+.counts strong { font-size: 1.9rem; font-weight: 600; line-height: 1.2; }
+.settings { max-width: 52rem; }
+.settings h2 { margin-top: 1.75rem; }
+.setting { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; padding: .6rem 0; border-bottom: 1px solid var(--bs-border-color); }
+.setting .form-check { flex: 1 1 20rem; }
+.setting .input-group { width: 11rem; align-self: center; }
+.setting .wide { flex-basis: 100%; }
+.tree { max-width: 52rem; }
+.depth-1 { padding-left: 1.5rem; } .depth-2 { padding-left: 3rem; } .depth-3 { padding-left: 4.5rem; }
+.depth-4 { padding-left: 6rem; } .depth-5 { padding-left: 7.5rem; } .depth-6 { padding-left: 9rem; }
+.login { max-width: 24rem; margin: 12vh auto 0; }
+@media (min-width: 992px) {
+  .sidebar { width: 16rem; flex: none; min-height: calc(100vh - 57px); }
+}
+@media (max-width: 575.98px) { .search { width: 100%; order: 3; } }

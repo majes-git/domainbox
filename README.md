@@ -1,0 +1,151 @@
+# DomainBox
+
+An Active Directory domain for Windows 11 PCs in a single Docker container, designed to run on a NAS
+(UGREEN, Synology, QNAP) or any other Linux machine with Docker.
+
+- **Domain controller:** Samba 4.23 with DNS, Kerberos, LDAP, SYSVOL and signed time, functional level 2016
+- **Web interface:** users, groups, computers, organizational units, printers, group policies, password policy.
+  Available in English and German. It follows the browser language and can be switched in the top right corner.
+- **Daily backup** at 02:30 to `data/backup`
+
+| Overview | Group policy |
+| --- | --- |
+| ![Overview](docs/screenshots/overview.png) | ![Group policy](docs/screenshots/policy.png) |
+
+> **Status:** early version. Automated tests cover the container and web interface, and a Linux client has joined
+> the domain. It has not yet been tested with a real Windows 11 PC, on a UGREEN NAS or on ARM. Start with a single
+> test PC.
+
+## Requirements
+
+- Docker with Compose. On UGREEN: the "Docker" app, plus SSH for the setup.
+- An ext4 or btrfs volume on the NAS, not a network share. The container checks this at startup.
+- A free static IP address on your LAN. The container gets it exclusively through macvlan, so there are no port
+  conflicts with services on the NAS. The NAS must use a wired connection for this.
+- Windows 11 Pro, Enterprise or Education. The Home edition cannot join a domain.
+
+## Installation
+
+```sh
+git clone https://github.com/majes-git/domainbox && cd domainbox
+cp .env.example .env
+ip route | grep default         # shows gateway and interface (after "dev")
+nano .env
+docker compose up -d --build
+docker compose logs -f          # until "Starting: https://..." appears
+```
+
+`REALM`, `DOMAIN` and `DC_HOSTNAME` are permanent, so choose them carefully. For `REALM`, a subdomain of a domain
+you own works best, for example `ad.example.com`. `.local` conflicts with mDNS.
+
+Then delete `ADMIN_PASSWORD` from `.env`, open `https://<DC_IP>/` and sign in as `Administrator`. The browser
+warns about the self-signed certificate. To use your own, store it as `data/samba/web/tls.crt` and `tls.key` and
+run `docker compose restart`.
+
+Like any other password, the one of `Administrator` expires after 42 days. You can change that under
+"Password policy", or for a single user with "Password never expires".
+
+**The container cannot be reached from the NAS itself.** This is how macvlan works and does not affect the PCs.
+
+## Adding a Windows 11 PC
+
+1. The PC must use `DC_IP` as its **only** DNS server, otherwise it cannot find the domain. The easiest way is to
+   set it in the DHCP server of your router. The DC forwards all other names to `DNS_FORWARDER`. If the router
+   also hands out IPv6 DNS servers, turn that off.
+2. Settings → Accounts → Access work or school → Connect → "Join this device to a local Active Directory domain",
+   or in PowerShell as administrator: `Add-Computer -DomainName ad.example.com -Restart`
+3. Confirm with `Administrator` and restart.
+4. Check: `nltest /dsgetdc:ad.example.com` and `gpupdate /force`
+
+New PCs end up in the `Computers` container. This is not an organizational unit, so only policies for the entire
+domain apply there. To target a PC with specific policies, move it to an organizational unit in the web interface.
+
+## Printers
+
+The web interface creates a policy named "DomainBox printers". Its startup script syncs the printers of each PC
+with the list at boot: new printers are added, removed ones are deleted. Printers that users set up themselves are
+left alone. PCs print directly to the device.
+
+- **IPP:** Windows uses its built-in driver. The right choice for almost all network printers of the last ten years.
+- **TCP/IP:** for older devices. The driver must already be present on the PC.
+
+The log on the PC is `C:\Windows\DomainBox\printers.log`.
+
+## Group policies
+
+The web interface offers a selection of common Windows 11 settings plus arbitrary registry values. For everything
+else, use Microsoft's Group Policy Management on a Windows PC in the domain (optional feature "RSAT: Group Policy
+Management Tools"). Both can be used side by side.
+
+## Backup and restore
+
+```sh
+docker compose exec dc dc-backup      # back up now
+```
+
+Backups contain all password hashes of the domain. Keep them protected, and store a copy outside the NAS.
+
+To restore:
+
+```sh
+docker compose down
+mv data/samba data/samba.old
+nano .env                             # set DC_HOSTNAME to a new name, e.g. dc2
+docker compose run --rm dc restore /backup/samba-backup-....tar.bz2
+docker compose up -d
+```
+
+The new host name is mandatory, Samba does not accept the old one again. `DC_IP` can stay the same, the PCs find
+the new DC through DNS.
+
+## Updates
+
+```sh
+git pull
+docker compose build --pull --no-cache && docker compose up -d
+```
+
+Run this regularly, at least once a month. In December 2026 Samba fixed critical vulnerabilities, including
+[CVE-2026-135113](https://www.samba.org/samba/latest_news.html), which can be exploited without signing in. The
+build fails if it only finds a Samba version older than 4.23.15. Never expose the ports of the container to the
+internet.
+
+## Security
+
+- The container runs without `privileged` and without extra capabilities. To make this possible, NT ACLs are stored
+  in `user.NTACL` instead of `security.NTACL`. As a result, `samba-tool ntacl sysvolcheck` and `ntacl get` report
+  errors.
+- The web interface runs as a separate user without access to the Samba database. At sign-in it obtains a Kerberos
+  ticket and acts only with the permissions of that account. Passwords are not stored.
+- Members of `Domain Admins` have access, including nested members. Change this with `WEB_ADMIN_GROUP`.
+- After 5 failed attempts, sign-in to the web interface is blocked for 5 minutes. Every change is logged with the
+  user's name in `docker compose logs`.
+
+## Limitations
+
+- There is a single DC. If the NAS is down, users can only sign in with cached credentials.
+- The DC is not a file or print server. The NAS and the printers themselves take care of that.
+- Custom `smb.conf` settings belong in `data/samba/etc/custom.conf`.
+
+## Development
+
+| Path | Content |
+| --- | --- |
+| `rootfs/usr/local/bin/entrypoint.sh` | First-start provisioning, restore |
+| `rootfs/etc/supervisord.conf` | Services: Samba, chrony, web interface, backup |
+| `web/app.py` | Pages of the web interface |
+| `web/directory.py`, `web/gpo.py`, `web/printers.py` | AD, group policies, printers |
+| `web/catalog.py` | Windows settings on offer, extend here |
+| `web/translations/` | Translations |
+| `tests/` | Tests, see the top of `test_web.py` for the integration tests |
+
+Texts in the code are English. After changing them, update the German translation (needs `pip install Babel Jinja2`)
+and fill in the new entries in `web/translations/de/LC_MESSAGES/messages.po`:
+
+```sh
+cd web
+pybabel extract -F babel.cfg -k N_ -k _l --no-location -o messages.pot .
+pybabel update -i messages.pot -d translations --no-fuzzy-matching --ignore-obsolete
+```
+
+The image build compiles the translations. `tests/test_translations.py` reports missing entries.

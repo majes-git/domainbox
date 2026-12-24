@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}{{ _('Error') }}{% endblock %}
+{% block content %}<h1>{{ _('That did not work') }}</h1><p>{{ message }}</p><a class="btn btn-outline-secondary" href="{{ url_for('dashboard') }}">{{ _('Back to overview') }}</a>{% endblock %}

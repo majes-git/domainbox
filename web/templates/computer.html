@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ c.name }} {% if not c.is_dc %}{{ m.status(c) }}{% endif %}</h1>
+  {% if not c.is_dc %}<div class="actions">{% if c.disabled %}{{ m.action('enable', _('Enable')) }}{% else %}{{ m.action('disable', _('Disable')) }}{% endif %}
+  {{ m.action('delete', _('Delete'), 'outline-danger', _('Delete computer “%(name)s”? The PC can then no longer sign in to the domain and has to join again.', name=c.name)) }}</div>{% endif %}</div>
+<dl class="facts">
+  <dt>{{ _('DNS name') }}</dt><dd>{{ c.dns or '–' }}</dd><dt>{{ _('Operating system') }}</dt><dd>{{ (c.os ~ ' ' ~ c.os_version)|trim or '–' }}</dd><dt>{{ _('Last sign-in') }}</dt><dd>{{ c.last_logon|when }}</dd>
+  <dt>{{ _('Groups') }}</dt><dd>{% for x in c.groups %}<a href="{{ url_for('group', guid=x.guid) }}">{{ x.account }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>
+</dl>
+<section><h2>{{ _('Description') }}</h2><form method="post" class="row g-2">{{ m.csrf() }}<input type="hidden" name="action" value="save"><div class="col"><input class="form-control" name="description" value="{{ c.description }}" aria-label="{{ _('Description') }}"></div><div class="col-auto"><button class="btn btn-outline-secondary">{{ _('Save') }}</button></div></form></section>
+{% if not c.is_dc %}{{ m.move_form(c, containers) }}{% endif %}
+{% endblock %}

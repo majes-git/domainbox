@@ -1,0 +1,945 @@
+# German translations for DomainBox.
+msgid ""
+msgstr ""
+"Project-Id-Version: DomainBox 1.0\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-24 21:52+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: \n"
+"Language: de\n"
+"Language-Team: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+msgid "The page was open for too long. Please try again."
+msgstr "Die Seite war zu lange offen. Bitte noch einmal versuchen."
+
+msgid "This page does not exist."
+msgstr "Diese Seite gibt es nicht."
+
+msgid "The two passwords do not match."
+msgstr "Die beiden Passwörter sind verschieden."
+
+#, python-format
+msgid "User “%(name)s” created."
+msgstr "Benutzer „%(name)s“ angelegt."
+
+#, python-format
+msgid "User “%(name)s” saved."
+msgstr "Benutzer „%(name)s“ gespeichert."
+
+#, python-format
+msgid "Password of “%(name)s” set."
+msgstr "Passwort von „%(name)s“ gesetzt."
+
+#, python-format
+msgid "User “%(name)s” unlocked."
+msgstr "Benutzer „%(name)s“ entsperrt."
+
+#, python-format
+msgid "User “%(name)s” enabled."
+msgstr "Benutzer „%(name)s“ aktiviert."
+
+#, python-format
+msgid "User “%(name)s” disabled."
+msgstr "Benutzer „%(name)s“ deaktiviert."
+
+#, python-format
+msgid "User “%(name)s” moved."
+msgstr "Benutzer „%(name)s“ verschoben."
+
+#, python-format
+msgid "Added to group: %(name)s."
+msgstr "Zur Gruppe hinzugefügt: %(name)s."
+
+#, python-format
+msgid "Removed from group: %(name)s."
+msgstr "Aus der Gruppe entfernt: %(name)s."
+
+#, python-format
+msgid "User “%(name)s” deleted."
+msgstr "Benutzer „%(name)s“ gelöscht."
+
+#, python-format
+msgid "The group “%(name)s” does not exist."
+msgstr "Die Gruppe „%(name)s“ gibt es nicht."
+
+#, python-format
+msgid "Group “%(name)s” created."
+msgstr "Gruppe „%(name)s“ angelegt."
+
+msgid "Group"
+msgstr "Gruppe"
+
+#, python-format
+msgid "Group “%(name)s” saved."
+msgstr "Gruppe „%(name)s“ gespeichert."
+
+#, python-format
+msgid "Group “%(name)s” moved."
+msgstr "Gruppe „%(name)s“ verschoben."
+
+#, python-format
+msgid "Group “%(name)s” deleted."
+msgstr "Gruppe „%(name)s“ gelöscht."
+
+#, python-format
+msgid "Computer “%(name)s” created."
+msgstr "Computer „%(name)s“ angelegt."
+
+#, python-format
+msgid "Computer “%(name)s” saved."
+msgstr "Computer „%(name)s“ gespeichert."
+
+msgid "The domain controller cannot be changed here."
+msgstr "Der Domänencontroller kann hier nicht verändert werden."
+
+#, python-format
+msgid "Computer “%(name)s” moved."
+msgstr "Computer „%(name)s“ verschoben."
+
+#, python-format
+msgid "Computer “%(name)s” enabled."
+msgstr "Computer „%(name)s“ aktiviert."
+
+#, python-format
+msgid "Computer “%(name)s” disabled."
+msgstr "Computer „%(name)s“ deaktiviert."
+
+#, python-format
+msgid "Computer “%(name)s” deleted."
+msgstr "Computer „%(name)s“ gelöscht."
+
+#, python-format
+msgid "Organizational unit “%(name)s” deleted."
+msgstr "Organisationseinheit „%(name)s“ gelöscht."
+
+#, python-format
+msgid "Organizational unit “%(name)s” created."
+msgstr "Organisationseinheit „%(name)s“ angelegt."
+
+#, python-format
+msgid "Policy “%(name)s” created."
+msgstr "Richtlinie „%(name)s“ angelegt."
+
+#, python-format
+msgid "Settings of “%(name)s” saved."
+msgstr "Einstellungen von „%(name)s“ gespeichert."
+
+#, python-format
+msgid "Registry value set in “%(name)s”."
+msgstr "Registry-Wert in „%(name)s“ gesetzt."
+
+#, python-format
+msgid "Registry value removed from “%(name)s”."
+msgstr "Registry-Wert aus „%(name)s“ entfernt."
+
+#, python-format
+msgid "Policy “%(name)s” linked."
+msgstr "Richtlinie „%(name)s“ verknüpft."
+
+#, python-format
+msgid "Link of policy “%(name)s” removed."
+msgstr "Verknüpfung der Richtlinie „%(name)s“ entfernt."
+
+#, python-format
+msgid "Policy “%(name)s” enabled."
+msgstr "Richtlinie „%(name)s“ aktiviert."
+
+#, python-format
+msgid "Policy “%(name)s” disabled."
+msgstr "Richtlinie „%(name)s“ deaktiviert."
+
+#, python-format
+msgid "Policy “%(name)s” deleted."
+msgstr "Richtlinie „%(name)s“ gelöscht."
+
+#, python-format
+msgid "Printer “%(name)s” removed."
+msgstr "Drucker „%(name)s“ entfernt."
+
+#, python-format
+msgid "Printer “%(name)s” saved."
+msgstr "Drucker „%(name)s“ gespeichert."
+
+msgid "Password policy saved."
+msgstr "Kennwortrichtlinie gespeichert."
+
+msgid "The user name or password is incorrect."
+msgstr "Benutzername oder Passwort ist falsch."
+
+msgid "Too many failed attempts. Please try again in 5 minutes."
+msgstr "Zu viele Fehlversuche. Bitte in 5 Minuten erneut versuchen."
+
+msgid "The password has expired or must be changed. Please change it on a Windows PC first."
+msgstr "Das Passwort ist abgelaufen oder muss geändert werden. Bitte zuerst an einem Windows-PC ändern."
+
+msgid "The domain service is not ready yet. Please try again in a moment."
+msgstr "Der Domänendienst ist noch nicht bereit. Bitte gleich noch einmal versuchen."
+
+msgid "Signing in to the directory failed."
+msgstr "Die Anmeldung am Verzeichnis ist fehlgeschlagen."
+
+msgid "This account is not allowed to manage the domain."
+msgstr "Dieses Konto darf die Domäne nicht verwalten."
+
+msgid "Sign-in and lock"
+msgstr "Anmeldung und Sperre"
+
+msgid "Privacy and interface"
+msgstr "Datenschutz und Oberfläche"
+
+msgid "Restrictions"
+msgstr "Einschränkungen"
+
+msgid "Lock the PC when idle"
+msgstr "PC bei Inaktivität sperren"
+
+msgid "Locks the screen after the given time without input."
+msgstr "Sperrt den Bildschirm nach der angegebenen Zeit ohne Eingabe."
+
+msgid "minutes"
+msgstr "Minuten"
+
+msgid "Do not show the last signed-in user"
+msgstr "Zuletzt angemeldeten Benutzer nicht anzeigen"
+
+msgid "Block Microsoft accounts"
+msgstr "Microsoft-Konten blockieren"
+
+msgid "Users cannot add Microsoft accounts or sign in with them."
+msgstr "Benutzer können keine Microsoft-Konten hinzufügen oder sich damit anmelden."
+
+msgid "Wait for the network at startup"
+msgstr "Beim Start auf das Netzwerk warten"
+
+msgid "Policies then apply on the first start instead of the second."
+msgstr "Richtlinien wirken dann schon beim ersten Start und nicht erst beim zweiten."
+
+msgid "Turn off fast startup"
+msgstr "Schnellstart abschalten"
+
+msgid "With fast startup, “Shut down” is not a real restart and startup scripts do not run."
+msgstr "Mit Schnellstart ist „Herunterfahren“ kein echter Neustart. Startskripte laufen dann nicht."
+
+msgid "Install updates automatically"
+msgstr "Updates automatisch installieren"
+
+msgid "Downloads updates daily and installs them at the given hour (0 to 23)."
+msgstr "Lädt Updates täglich und installiert sie zur angegebenen Stunde (0 bis 23)."
+
+msgid "o'clock"
+msgstr "Uhr"
+
+msgid "No automatic restart while someone is signed in"
+msgstr "Kein automatischer Neustart, solange jemand angemeldet ist"
+
+msgid "Only takes effect together with “Install updates automatically”."
+msgstr "Wirkt nur zusammen mit „Updates automatisch installieren“."
+
+msgid "Defer feature updates"
+msgstr "Funktionsupdates zurückstellen"
+
+msgid "Postpones new Windows versions such as 25H2."
+msgstr "Verschiebt neue Windows-Versionen, zum Beispiel 25H2."
+
+msgid "days"
+msgstr "Tage"
+
+msgid "Defer quality updates"
+msgstr "Qualitätsupdates zurückstellen"
+
+msgid "Postpones the monthly security updates."
+msgstr "Verschiebt die monatlichen Sicherheitsupdates."
+
+msgid "Devices"
+msgstr "Geräte"
+
+msgid "Block all removable storage"
+msgstr "Alle Wechselmedien sperren"
+
+msgid "No access to USB sticks, external drives and CDs."
+msgstr "Kein Zugriff auf USB-Sticks, externe Platten und CDs."
+
+msgid "Remote access"
+msgstr "Fernzugriff"
+
+msgid "Allow Remote Desktop"
+msgstr "Remotedesktop erlauben"
+
+msgid "With network level authentication. Windows Firewall must allow RDP as well."
+msgstr "Mit Netzwerkauthentifizierung. Die Windows-Firewall muss RDP zusätzlich zulassen."
+
+msgid "Send required diagnostic data only"
+msgstr "Nur erforderliche Diagnosedaten senden"
+
+msgid "Turn off taskbar widgets"
+msgstr "Widgets in der Taskleiste abschalten"
+
+msgid "Prevent OneDrive for file storage"
+msgstr "OneDrive als Dateispeicher verhindern"
+
+msgid "Password-protected screen saver"
+msgstr "Bildschirmschoner mit Kennwortschutz"
+
+msgid "Starts after the given time and then asks for the password."
+msgstr "Startet nach der angegebenen Zeit und verlangt danach das Kennwort."
+
+msgid "Set the desktop wallpaper"
+msgstr "Hintergrundbild vorgeben"
+
+msgid "Path that all PCs can read, e.g. \\\\nas\\images\\wallpaper.jpg"
+msgstr "Pfad, den alle PCs lesen können, z. B. \\\\nas\\bilder\\hintergrund.jpg"
+
+msgid "Block Control Panel and Settings"
+msgstr "Systemsteuerung und Einstellungen sperren"
+
+msgid "Block the Registry Editor"
+msgstr "Registrierungs-Editor sperren"
+
+msgid "Block the command prompt"
+msgstr "Eingabeaufforderung sperren"
+
+msgid "Batch scripts still run."
+msgstr "Batch-Skripte laufen weiter."
+
+#, python-format
+msgid "%(label)s: please enter a value from %(low)s to %(high)s."
+msgstr "%(label)s: bitte einen Wert von %(low)s bis %(high)s eingeben."
+
+#, python-format
+msgid "%(label)s: please enter a value."
+msgstr "%(label)s: bitte einen Wert eingeben."
+
+msgid "Global"
+msgstr "Global"
+
+msgid "Domain local"
+msgstr "Lokal (in Domäne)"
+
+msgid "Universal"
+msgstr "Universal"
+
+msgid "The password does not meet the password policy of the domain (length, complexity or used before)."
+msgstr "Das Passwort erfüllt die Kennwortrichtlinie der Domäne nicht (Länge, Komplexität oder schon einmal benutzt)."
+
+msgid "An object with this name already exists."
+msgstr "Ein Objekt mit diesem Namen gibt es bereits."
+
+msgid "The signed-in account does not have permission to do this."
+msgstr "Dafür hat das angemeldete Konto keine Berechtigung."
+
+msgid "This object no longer exists."
+msgstr "Das Objekt gibt es nicht mehr."
+
+msgid "This object still contains other objects and cannot be deleted."
+msgstr "Das Objekt enthält noch andere Objekte und kann nicht gelöscht werden."
+
+#, python-format
+msgid "The server rejected the change: %(reason)s"
+msgstr "Der Server hat die Änderung abgelehnt: %(reason)s"
+
+#, python-format
+msgid "The name is missing or contains invalid characters (at most %(limit)s characters)."
+msgstr "Der Name fehlt oder enthält unzulässige Zeichen (höchstens %(limit)s Zeichen)."
+
+msgid "Entire domain"
+msgstr "Gesamte Domäne"
+
+msgid "The selected organizational unit does not exist."
+msgstr "Die gewählte Organisationseinheit gibt es nicht."
+
+msgid "You cannot disable or delete your own account."
+msgstr "Das eigene Konto kann nicht deaktiviert oder gelöscht werden."
+
+msgid "This system object cannot be disabled or deleted."
+msgstr "Dieses Systemobjekt kann nicht deaktiviert oder gelöscht werden."
+
+msgid "The parent organizational unit does not exist."
+msgstr "Die übergeordnete Organisationseinheit gibt es nicht."
+
+msgid "This system account is not managed here."
+msgstr "Dieses Systemkonto wird hier nicht verwaltet."
+
+msgid "The logon name must not contain spaces."
+msgstr "Der Anmeldename darf keine Leerzeichen enthalten."
+
+#, python-format
+msgid "“%(name)s” was not found."
+msgstr "„%(name)s“ wurde nicht gefunden."
+
+msgid "You cannot remove your own account from “Domain Admins”."
+msgstr "Das eigene Konto kann nicht aus „Domain Admins“ entfernt werden."
+
+msgid "A computer name has at most 15 characters: letters, digits and hyphens."
+msgstr "Der Computername darf höchstens 15 Zeichen haben: Buchstaben, Ziffern und Bindestrich."
+
+msgid "Minimum length"
+msgstr "Mindestlänge"
+
+msgid "History"
+msgstr "Chronik"
+
+msgid "Maximum age"
+msgstr "Höchstalter"
+
+msgid "Lockout threshold"
+msgstr "Sperrschwelle"
+
+msgid "Lockout duration"
+msgstr "Sperrdauer"
+
+msgid "This policy does not exist."
+msgstr "Diese Richtlinie gibt es nicht."
+
+#, python-format
+msgid "samba-tool reports: %(message)s"
+msgstr "samba-tool meldet: %(message)s"
+
+msgid "Please enter a name with at most 100 characters."
+msgstr "Bitte einen Namen mit höchstens 100 Zeichen eingeben."
+
+msgid "A policy with this name already exists."
+msgstr "Eine Richtlinie mit diesem Namen gibt es bereits."
+
+msgid "The default policies of the domain cannot be deleted."
+msgstr "Die Standardrichtlinien der Domäne können nicht gelöscht werden."
+
+msgid "The SYSVOL share cannot be reached."
+msgstr "Die SYSVOL-Freigabe ist nicht erreichbar."
+
+msgid "The settings of this policy are damaged and cannot be read."
+msgstr "Die Einstellungen dieser Richtlinie sind beschädigt und können nicht gelesen werden."
+
+msgid "Please enter key, value name and type."
+msgstr "Bitte Schlüssel, Wertname und Typ angeben."
+
+msgid "REG_DWORD needs a number from 0 to 4294967295."
+msgstr "REG_DWORD braucht eine Zahl von 0 bis 4294967295."
+
+msgid "This printer no longer exists."
+msgstr "Diesen Drucker gibt es nicht mehr."
+
+msgid "The printer name is missing or contains one of the characters \\ , ! \""
+msgstr "Der Druckername fehlt oder enthält eines der Zeichen \\ , ! \""
+
+msgid "A printer with this name already exists."
+msgstr "Einen Drucker mit diesem Namen gibt es bereits."
+
+msgid "Please enter an IP address, a host name or an IPP address such as http://192.168.1.50:631/ipp/print."
+msgstr "Bitte eine IP-Adresse, einen Hostnamen oder eine IPP-Adresse wie http://192.168.1.50:631/ipp/print eingeben."
+
+msgid "Please enter an IP address or a host name."
+msgstr "Bitte eine IP-Adresse oder einen Hostnamen eingeben."
+
+msgid "TCP/IP printers need the exact name of the Windows driver."
+msgstr "Für TCP/IP-Drucker muss der genaue Name des Windows-Treibers angegeben werden."
+
+msgid "Please choose a connection type."
+msgstr "Bitte eine Anschlussart wählen."
+
+msgid "Overview"
+msgstr "Übersicht"
+
+msgid "Users"
+msgstr "Benutzer"
+
+msgid "Groups"
+msgstr "Gruppen"
+
+msgid "Computers"
+msgstr "Computer"
+
+msgid "Organizational units"
+msgstr "Organisationseinheiten"
+
+msgid "Printers"
+msgstr "Drucker"
+
+msgid "Group policies"
+msgstr "Gruppenrichtlinien"
+
+msgid "Password policy"
+msgstr "Kennwortrichtlinie"
+
+msgid "Menu"
+msgstr "Menü"
+
+msgid "Sign out"
+msgstr "Abmelden"
+
+msgid "Main menu"
+msgstr "Hauptmenü"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Enable"
+msgstr "Aktivieren"
+
+msgid "Disable"
+msgstr "Deaktivieren"
+
+msgid "Delete"
+msgstr "Löschen"
+
+#, python-format
+msgid "Delete computer “%(name)s”? The PC can then no longer sign in to the domain and has to join again."
+msgstr ""
+"Computer „%(name)s“ löschen? Der PC kann sich danach nicht mehr an der Domäne anmelden und muss neu "
+"beitreten."
+
+msgid "DNS name"
+msgstr "DNS-Name"
+
+msgid "Operating system"
+msgstr "Betriebssystem"
+
+msgid "Last sign-in"
+msgstr "Letzte Anmeldung"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Search computers"
+msgstr "Computer suchen"
+
+msgid "Prepare computer"
+msgstr "Computer vorbereiten"
+
+msgid ""
+"Joining the domain creates the computer account automatically. Prepare it if the PC should be in a specific"
+" organizational unit right away."
+msgstr ""
+"Beim Domänenbeitritt entsteht das Computerkonto von selbst. Vorbereiten lohnt sich, wenn der PC gleich in "
+"einer bestimmten Organisationseinheit stehen soll."
+
+msgid "Computer name"
+msgstr "Computername"
+
+msgid "Create"
+msgstr "Anlegen"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Location in directory"
+msgstr "Speicherort"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Domain controller"
+msgstr "Domänencontroller"
+
+msgid "No computer found."
+msgstr "Kein Computer gefunden."
+
+msgid "Locked after failed attempts:"
+msgstr "Gesperrt nach Fehlversuchen:"
+
+msgid "Custom groups"
+msgstr "Eigene Gruppen"
+
+msgid "Policies"
+msgstr "Richtlinien"
+
+msgid "Add a Windows 11 PC"
+msgstr "Windows-11-PC aufnehmen"
+
+#, python-format
+msgid ""
+"On the PC, set %(ip)s as the only DNS server, or hand out this address through the DHCP server of your "
+"router."
+msgstr "Am PC %(ip)s als einzigen DNS-Server eintragen, oder diese Adresse im DHCP-Server des Routers verteilen."
+
+msgid ""
+"Settings → Accounts → Access work or school → Connect → “Join this device to a local Active Directory "
+"domain”."
+msgstr ""
+"Einstellungen → Konten → Auf Arbeits- oder Schulkonto zugreifen → Verbinden → „Dieses Gerät einer lokalen "
+"Active Directory-Domäne beitreten“."
+
+#, python-format
+msgid "Enter %(realm)s as the domain, confirm with an admin account and restart."
+msgstr "%(realm)s als Domäne eingeben, mit einem Admin-Konto bestätigen und neu starten."
+
+msgid "Windows 11 Home cannot join a domain. Pro, Enterprise or Education is required."
+msgstr "Windows 11 Home kann keiner Domäne beitreten. Nötig ist Pro, Enterprise oder Education."
+
+msgid "Domain"
+msgstr "Domäne"
+
+msgid "Address"
+msgstr "Adresse"
+
+msgid "Passwords expire"
+msgstr "Passwörter laufen ab"
+
+#, python-format
+msgid "after %(days)s days, including that of Administrator"
+msgstr "nach %(days)s Tagen, auch das von Administrator"
+
+msgid "change"
+msgstr "ändern"
+
+msgid "never"
+msgstr "nie"
+
+msgid "Error"
+msgstr "Fehler"
+
+msgid "That did not work"
+msgstr "Das hat nicht geklappt"
+
+msgid "Back to overview"
+msgstr "Zur Übersicht"
+
+msgid "Close"
+msgstr "Schließen"
+
+msgid "Disabled"
+msgstr "Deaktiviert"
+
+#, python-format
+msgid "Delete policy “%(name)s” with all its settings and links?"
+msgstr "Richtlinie „%(name)s“ mit allen Einstellungen und Verknüpfungen löschen?"
+
+msgid "This policy deploys the printers and is managed there."
+msgstr "Diese Richtlinie verteilt die Drucker und wird dort verwaltet."
+
+msgid "Go to printers"
+msgstr "Zu den Druckern"
+
+msgid "This is a default policy of the domain. Better create a new policy for your own settings."
+msgstr "Dies ist eine Standardrichtlinie der Domäne. Für eigene Einstellungen besser eine neue Richtlinie anlegen."
+
+msgid "Applies to"
+msgstr "Gilt für"
+
+msgid "Enforced"
+msgstr "Erzwungen"
+
+msgid "Link disabled"
+msgstr "Verknüpfung aus"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "Not linked yet, the policy has no effect anywhere."
+msgstr "Noch nicht verknüpft, die Richtlinie wirkt nirgends."
+
+msgid "Organizational unit"
+msgstr "Organisationseinheit"
+
+msgid "Enforce"
+msgstr "Erzwingen"
+
+msgid "Link"
+msgstr "Verknüpfen"
+
+msgid "Computer"
+msgstr "Computer"
+
+msgid "User"
+msgstr "Benutzer"
+
+msgid "Save settings"
+msgstr "Einstellungen speichern"
+
+msgid "More registry values"
+msgstr "Weitere Registry-Werte"
+
+msgid "Key"
+msgstr "Schlüssel"
+
+msgid "Value"
+msgstr "Wert"
+
+#, python-format
+msgid "%(root)s, for example %(key)s"
+msgstr "%(root)s, zum Beispiel %(key)s"
+
+msgid "Value name"
+msgstr "Wertname"
+
+msgid "Type"
+msgstr "Typ"
+
+msgid "Set value"
+msgstr "Wert setzen"
+
+msgid "not linked"
+msgstr "nicht verknüpft"
+
+msgid "Active"
+msgstr "Aktiv"
+
+msgid "Create policy"
+msgstr "Richtlinie anlegen"
+
+msgid "Name, for example Office PCs"
+msgstr "Name, zum Beispiel PCs im Büro"
+
+#, python-format
+msgid "Permanently delete group “%(name)s”? Its members are kept."
+msgstr "Gruppe „%(name)s“ endgültig löschen? Die Mitglieder bleiben erhalten."
+
+msgid "Members"
+msgstr "Mitglieder"
+
+msgid "No members yet."
+msgstr "Noch keine Mitglieder."
+
+msgid "Logon name or group"
+msgstr "Anmeldename oder Gruppe"
+
+msgid "Add"
+msgstr "Hinzufügen"
+
+msgid "Search groups"
+msgstr "Gruppen suchen"
+
+msgid "Create group"
+msgstr "Gruppe anlegen"
+
+msgid "Scope"
+msgstr "Bereich"
+
+msgid "If in doubt, use “Global”."
+msgstr "Im Zweifel „Global“."
+
+msgid "System groups"
+msgstr "Systemgruppen"
+
+msgid "No group found."
+msgstr "Keine Gruppe gefunden."
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Sign in with an account that may manage the domain."
+msgstr "Mit einem Konto anmelden, das die Domäne verwalten darf."
+
+msgid "User name"
+msgstr "Benutzername"
+
+msgid "Password"
+msgstr "Passwort"
+
+msgid "Sign in"
+msgstr "Anmelden"
+
+msgid "Locked"
+msgstr "Gesperrt"
+
+msgid "Move"
+msgstr "Verschieben"
+
+msgid "Folders for users and computers. Policies and printers can be assigned to a specific organizational unit."
+msgstr ""
+"Ordner für Benutzer und Computer. Richtlinien und Drucker lassen sich gezielt für eine Organisationseinheit"
+" festlegen."
+
+#, python-format
+msgid "Delete organizational unit “%(name)s”?"
+msgstr "Organisationseinheit „%(name)s“ löschen?"
+
+msgid "Create organizational unit"
+msgstr "Organisationseinheit anlegen"
+
+msgid "Parent"
+msgstr "Übergeordnet"
+
+msgid "Domain (top level)"
+msgstr "Domäne (oberste Ebene)"
+
+msgid "Applies to all users of the domain."
+msgstr "Gilt für alle Benutzer der Domäne."
+
+msgid "Minimum length (characters)"
+msgstr "Mindestlänge (Zeichen)"
+
+msgid "Previous passwords that cannot be reused (count)"
+msgstr "Frühere Passwörter nicht wieder zulassen (Anzahl)"
+
+msgid "Password expires after (days)"
+msgstr "Passwort läuft ab nach (Tagen)"
+
+msgid "0 = never"
+msgstr "0 = nie"
+
+msgid "Lock account after (failed attempts)"
+msgstr "Konto sperren nach (Fehlversuchen)"
+
+msgid "0 = never lock"
+msgstr "0 = nie sperren"
+
+msgid "Lockout lasts (minutes)"
+msgstr "Sperre dauert (Minuten)"
+
+msgid "Require complex passwords (three of four character types)"
+msgstr "Komplexe Passwörter verlangen (drei von vier Zeichenarten)"
+
+msgid "Add printer"
+msgstr "Drucker hinzufügen"
+
+msgid "Edit printer"
+msgstr "Drucker bearbeiten"
+
+msgid "Remove this printer? It also disappears from the PCs at the next restart."
+msgstr "Diesen Drucker entfernen? Er verschwindet beim nächsten Neustart auch von den PCs."
+
+msgid "The printer's name in Windows."
+msgstr "So heißt der Drucker in Windows."
+
+msgid "IP address, host name or http://…:631/ipp/print"
+msgstr "IP-Adresse, Hostname oder http://…:631/ipp/print"
+
+msgid "Connection"
+msgstr "Anschluss"
+
+msgid "IPP, without vendor driver"
+msgstr "IPP, ohne Herstellertreiber"
+
+msgid "For practically all network printers of the last ten years (AirPrint, Mopria)."
+msgstr "Für praktisch alle Netzwerkdrucker der letzten zehn Jahre (AirPrint, Mopria)."
+
+msgid "TCP/IP with Windows driver"
+msgstr "TCP/IP mit Windows-Treiber"
+
+msgid "The driver must already be present on the PCs."
+msgstr "Der Treiber muss auf den PCs schon vorhanden sein."
+
+msgid "Exact driver name (TCP/IP only)"
+msgstr "Genauer Treibername (nur TCP/IP)"
+
+msgid "Location"
+msgstr "Standort"
+
+msgid "Comment"
+msgstr "Kommentar"
+
+msgid "Only for PCs in these organizational units"
+msgstr "Nur für PCs in diesen Organisationseinheiten"
+
+msgid "If nothing is selected, all PCs get the printer."
+msgstr "Ohne Auswahl bekommen alle PCs den Drucker."
+
+msgid "These printers are set up on the Windows PCs at the next restart. PCs print directly to the device."
+msgstr ""
+"Diese Drucker werden auf den Windows-PCs beim nächsten Neustart eingerichtet. Die PCs drucken direkt auf "
+"das Gerät."
+
+#, python-format
+msgid "Policy “%(name)s” is disabled, printers are not deployed."
+msgstr "Die Richtlinie „%(name)s“ ist deaktiviert, Drucker werden nicht verteilt."
+
+msgid "Go to policy"
+msgstr "Zur Richtlinie"
+
+#, python-format
+msgid "Policy “%(name)s” is not linked, printers are not deployed."
+msgstr "Die Richtlinie „%(name)s“ ist nicht verknüpft, Drucker werden nicht verteilt."
+
+msgid "PCs"
+msgstr "PCs"
+
+msgid "all"
+msgstr "alle"
+
+msgid "No printers yet."
+msgstr "Noch keine Drucker."
+
+msgid "Unlock"
+msgstr "Entsperren"
+
+#, python-format
+msgid "Permanently delete user “%(name)s”?"
+msgstr "Benutzer „%(name)s“ endgültig löschen?"
+
+msgid "Logon name"
+msgstr "Anmeldename"
+
+msgid "must be changed at next sign-in"
+msgstr "muss bei der nächsten Anmeldung geändert werden"
+
+#, python-format
+msgid "expires on %(date)s"
+msgstr "läuft ab am %(date)s"
+
+msgid "never expires"
+msgstr "läuft nie ab"
+
+msgid "Details"
+msgstr "Angaben"
+
+msgid "First name"
+msgstr "Vorname"
+
+msgid "Last name"
+msgstr "Nachname"
+
+msgid "Display name"
+msgstr "Anzeigename"
+
+msgid "Email"
+msgstr "E-Mail"
+
+msgid "Phone"
+msgstr "Telefon"
+
+msgid "Department"
+msgstr "Abteilung"
+
+msgid "Job title"
+msgstr "Position"
+
+msgid "Password never expires"
+msgstr "Passwort läuft nie ab"
+
+msgid "Reset password"
+msgstr "Passwort zurücksetzen"
+
+msgid "New password"
+msgstr "Neues Passwort"
+
+msgid "Repeat new password"
+msgstr "Neues Passwort wiederholen"
+
+msgid "Change at next sign-in"
+msgstr "Bei der nächsten Anmeldung ändern"
+
+msgid "Set password"
+msgstr "Passwort setzen"
+
+msgid "Primary group"
+msgstr "Hauptgruppe"
+
+msgid "Create user"
+msgstr "Benutzer anlegen"
+
+msgid "At most 20 characters, for example j.doe"
+msgstr "Höchstens 20 Zeichen, zum Beispiel m.muster"
+
+msgid "Initial password"
+msgstr "Startpasswort"
+
+msgid "Repeat initial password"
+msgstr "Startpasswort wiederholen"
+
+msgid "Change password at first sign-in"
+msgstr "Passwort bei der ersten Anmeldung ändern"
+
+msgid "Search users"
+msgstr "Benutzer suchen"
+
+msgid "No user found."
+msgstr "Kein Benutzer gefunden."
+

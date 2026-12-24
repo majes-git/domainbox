@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ p.name or _('Add printer') }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ _('Edit printer') if pid else _('Add printer') }}</h1>{% if pid %}<div class="actions">{{ m.action('delete', _('Remove'), 'outline-danger', _('Remove this printer? It also disappears from the PCs at the next restart.')) }}</div>{% endif %}</div>
+<form method="post" class="row g-3 narrow">{{ m.csrf() }}
+  {{ m.field('name', _('Name'), p.name, required=true, help=_("The printer's name in Windows.")) }}
+  {{ m.field('address', _('Address'), p.address, required=true, help=_('IP address, host name or http://…:631/ipp/print')) }}
+  <fieldset class="col-12"><legend class="form-label fs-6">{{ _('Connection') }}</legend>
+    <div class="form-check"><input class="form-check-input" type="radio" name="type" id="t-ipp" value="ipp"{{ ' checked' if p.type != 'tcpip' }}><label class="form-check-label" for="t-ipp">{{ _('IPP, without vendor driver') }}<span class="form-text d-block mt-0">{{ _('For practically all network printers of the last ten years (AirPrint, Mopria).') }}</span></label></div>
+    <div class="form-check"><input class="form-check-input" type="radio" name="type" id="t-tcpip" value="tcpip"{{ ' checked' if p.type == 'tcpip' }}><label class="form-check-label" for="t-tcpip">{{ _('TCP/IP with Windows driver') }}<span class="form-text d-block mt-0">{{ _('The driver must already be present on the PCs.') }}</span></label></div>
+  </fieldset>
+  {{ m.field('driver', _('Exact driver name (TCP/IP only)'), p.driver, col='col-12') }}
+  {{ m.field('location', _('Location'), p.location) }}{{ m.field('comment', _('Comment'), p.comment) }}
+  <fieldset class="col-12"><legend class="form-label fs-6">{{ _('Only for PCs in these organizational units') }}</legend>
+    {% for o in ous %}{% if not o.critical %}<div class="form-check"><input class="form-check-input" type="checkbox" name="targets" id="ou-{{ loop.index }}" value="{{ o.dn }}"{{ ' checked' if o.dn in p.targets }}><label class="form-check-label" for="ou-{{ loop.index }}">{{ short(o.dn) }}</label></div>{% endif %}{% endfor %}
+    <div class="form-text">{{ _('If nothing is selected, all PCs get the printer.') }}</div></fieldset>
+  <div class="col-12"><button class="btn btn-primary">{{ _('Save') }}</button> <a class="btn btn-link" href="{{ url_for('printers') }}">{{ _('Cancel') }}</a></div>
+</form>
+{% endblock %}

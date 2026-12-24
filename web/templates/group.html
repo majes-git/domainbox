@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ x.account }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ x.account }}</h1>{% if not x.critical %}<div class="actions">{{ m.action('delete', _('Delete'), 'outline-danger', _('Permanently delete group “%(name)s”? Its members are kept.', name=x.account)) }}</div>{% endif %}</div>
+<section><h2>{{ _('Members') }}</h2>
+  <ul class="list-group mb-3">{% for y in x.members %}
+    <li class="list-group-item d-flex justify-content-between align-items-center"><span><i class="bi bi-{{ {'user': 'person', 'group': 'people', 'computer': 'pc-display'}[y.kind] }} me-2"></i><a href="{{ url_for(y.kind, guid=y.guid) }}">{{ y.name }}</a> <span class="text-body-secondary">{{ y.account }}</span></span>
+      {{ m.action('remove', _('Remove'), extra={'member': y.guid}) }}</li>
+    {% else %}<li class="list-group-item text-body-secondary">{{ _('No members yet.') }}</li>{% endfor %}
+  </ul>
+  <form method="post" class="row g-2">{{ m.csrf() }}<input type="hidden" name="action" value="add">
+    <div class="col"><input class="form-control" name="account" list="accounts" placeholder="{{ _('Logon name or group') }}" aria-label="{{ _('Logon name or group') }}" required autocomplete="off"><datalist id="accounts">{% for a, n in accounts %}<option value="{{ a }}">{{ n }}</option>{% endfor %}</datalist></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">{{ _('Add') }}</button></div>
+  </form></section>
+<section><h2>{{ _('Description') }}</h2>
+  <form method="post" class="row g-2">{{ m.csrf() }}<input type="hidden" name="action" value="save">
+    <div class="col"><input class="form-control" name="description" value="{{ x.description }}" aria-label="{{ _('Description') }}"></div><div class="col-auto"><button class="btn btn-outline-secondary">{{ _('Save') }}</button></div>
+  </form></section>
+{% if not x.critical %}{{ m.move_form(x, containers) }}{% endif %}
+{% endblock %}
