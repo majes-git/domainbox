@@ -264,9 +264,11 @@ def dig(name, kind):
     return dc("dig", "+short", "@127.0.0.1", f"{name}.ad.test.lan" if name else "ad.test.lan", kind)[1].split("\n")[:-1]
 
 
-def dns_page(web, name, kind):
-    rows = re.findall(r'/dns/([0-9a-f]{32})">([^<]+)</a>.*?<span class="tag muted">(\w+)</span>', web.get("/dns").text, re.S)
-    return next(f"/dns/{rid}" for rid, fqdn, found in rows if fqdn == f"{name}.ad.test.lan" and found == kind)
+def dns_page(web, name, kind, zone=""):
+    """name: relative to the domain, or an IP address in a reverse zone"""
+    rows = re.findall(r'/dns/([0-9a-f]{32})[^">]*">([^<]+)</a>.*?<span class="tag muted">(\w+)</span>', web.get(f"/dns{zone}").text, re.S)
+    wanted = name if zone else f"{name}.ad.test.lan"
+    return next(f"/dns/{rid}{zone}" for rid, label, found in rows if label == wanted and found == kind)
 
 
 def test_dns_records(web):
@@ -307,16 +309,86 @@ def test_dns_rejects_invalid_records(web):
             ("without umlauts", "TXT", "x", "Grüße"), ("without umlauts", "TXT", "x", ""),
             ("may only contain", "A", "büro", "192.168.1.1"), ("may only contain", "A", "a..b", "192.168.1.1"),
             ("may only contain", "A", "a.*", "192.168.1.1"), ("may only contain", "A", "x,DC=y", "192.168.1.1"),
-            ("record type", "SRV", "x", "y"), ("already exists", "A", "host", "192.168.1.30"),
+            ("record type", "SOA", "x", "y"), ("record type", "PTR", "x", "y"), ("target host", "MX", "x", "192.168.1.1"), ("already exists", "A", "host", "192.168.1.30"),
             ("only record", "CNAME", "host", "nas"), ("domain itself", "CNAME", "", "nas")):
         web.fails("/dns/new", message, type=kind, name=name, value=value)
+    web.fails("/dns/new", "Priority", type="MX", name="x", value="mail", priority="70000")
+    web.fails("/dns/new", "Port", type="SRV", name="_sip._tcp", value="nas", priority="0", weight="0", port="")
     web.fails("/dns/new", "Lifetime", type="A", name="x", value="192.168.1.1", ttl="-1")
     web.fails(dns_page(web, "host", "A"), "valid IPv4", value="x")
     web.ok(dns_page(web, "host", "A"), action="delete")
 
 
+def test_dns_service_records(web):
+    web.ok("/dns/new", type="MX", name="", value="mail", priority="10")
+    web.ok("/dns/new", type="SRV", name="_sip._tcp", value="nas", priority="1", weight="20", port="5060")
+    web.ok("/dns/new", type="NS", name="lab", value="ns1.example.com")
+    web.ok("/dns/new", type="NS", name="", value="ns2")  # a further name server next to the domain controller
+    assert dig("", "MX") == ["10 mail.ad.test.lan."] and dig("_sip._tcp", "SRV") == ["1 20 5060 nas.ad.test.lan."]
+    assert dig("lab", "NS") == ["ns1.example.com."] and sorted(dig("", "NS")) == ["dc1.ad.test.lan.", "ns2.ad.test.lan."]
+
+    page = dns_page(web, "_sip._tcp", "SRV")
+    fields = dict(re.findall(r'name="(value|priority|weight|port)"[^>]*? value="([^"]*)"', web.get(page).text))
+    assert fields == {"value": "nas.ad.test.lan", "priority": "1", "weight": "20", "port": "5060"}
+    web.ok(page, value="nas2", priority="1", weight="20", port="5061", ttl="900")
+    assert dig("_sip._tcp", "SRV") == ["1 20 5061 nas2.ad.test.lan."]
+    web.fails(dns_page(web, "lab", "NS"), "target host", value="")
+
+    web.ok(dns_page(web, "_sip._tcp", "SRV"), action="delete")
+    web.ok(dns_page(web, "lab", "NS"), action="delete")
+    for kind in ("MX", "NS"):
+        rid = re.search(r'/dns/([0-9a-f]{32})">ad\.test\.lan</a>(?:(?!</tr>).)*>' + kind + "<", web.get("/dns").text, re.S).group(1)
+        web.ok(f"/dns/{rid}", action="delete")
+    assert dig("", "MX") == [] and dig("", "NS") == ["dc1.ad.test.lan."] and dig("_sip._tcp", "SRV") == []
+
+
+def reverse(address):
+    return dc("dig", "+short", "@127.0.0.1", "-x", address)[1].split()
+
+
+def test_dns_reverse_zones(web):
+    web.fails("/dns", "must end in", action="create-zone", network="192.168.1.0/25")
+    web.fails("/dns", "must end in", action="create-zone", network="192.168.1.5")
+    web.fails("/dns", "must end in", action="create-zone", network="nas")
+    zone, zone6 = "?zone=1.168.192.in-addr.arpa", "?zone=1.0.0.0.0.0.0.0.0.0.0.0.0.0.d.f.ip6.arpa"
+    assert web.ok("/dns", action="create-zone", network="192.168.1.0/24").url.endswith(zone)
+    web.fails("/dns", "already exists", action="create-zone", network="192.168.1.0/24")
+    assert web.ok("/dns", action="create-zone", network="fd00:0:0:1::/64").url.endswith(zone6)
+
+    web.ok(f"/dns/new{zone}", type="PTR", name="192.168.1.20", value="nas")
+    web.ok(f"/dns/new{zone}", type="PTR", name="9", value="old.ad.test.lan.")
+    web.ok(f"/dns/new{zone6}", type="PTR", name="fd00:0:0:1::20", value="nas")
+    assert reverse("192.168.1.20") == reverse("fd00:0:0:1::20") == ["nas.ad.test.lan."] and reverse("192.168.1.9") == ["old.ad.test.lan."]
+    web.fails(f"/dns/new{zone}", "does not belong", type="PTR", name="192.168.2.20", value="nas")
+    web.fails(f"/dns/new{zone}", "record type", type="A", name="7", value="192.168.1.7")
+    web.fails(f"/dns/new{zone}", "domain itself", type="NS", name="", value="dc1")
+    page = dns_page(web, "192.168.1.9", "PTR", zone)
+    r = web.ok(page, value="new", ttl="60")
+    assert r.url.endswith(zone) and reverse("192.168.1.9") == ["new.ad.test.lan."]
+    listed = web.get(f"/dns{zone}").text
+    assert listed.index(">192.168.1.9<") < listed.index(">192.168.1.20<")
+    web.ok(dns_page(web, "192.168.1.9", "PTR", zone), action="delete")
+    assert reverse("192.168.1.9") == []
+
+    # PCs register there themselves
+    login_works("Administrator", PASSWORD)
+    commands = b"server dc1.ad.test.lan\nzone 1.168.192.in-addr.arpa\nupdate add 77.1.168.192.in-addr.arpa 1200 PTR pc.ad.test.lan\nsend\n"
+    code, out = dc("env", "KRB5CCNAME=/tmp/cc-test", "nsupdate", "-g", stdin=commands)
+    assert code == 0, out
+    assert "Automatic<" in web.get(f"/dns{zone}&q=192.168.1.77").text
+
+    web.fails("/dns", "Only zones for reverse", action="delete-zone")
+    for z in (zone, zone6):
+        web.ok(f"/dns{z}", action="delete-zone")
+    assert reverse("192.168.1.20") == [] and web.get(f"/dns{zone}").status_code == 404
+    assert web.get("/dns?zone=_msdcs.ad.test.lan").status_code == 404 and dig("dc1", "A")
+
+
 def test_dns_protects_the_domain(web):
     """Losing these records would lock out the PCs."""
+    for kind, name in (("NS", "dc1"), ("NS", "_tcp"), ("SRV", "_ldap._tcp"), ("SRV", "_kerberos._udp"), ("SRV", "_ldap._tcp.dc._msdcs"), ("NS", "x._sites")):
+        web.fails("/dns/new", "domain itself", type=kind, name=name, value="nas", priority="0", weight="0", port="389")
+    web.fails("/dns/new", "domain itself", type="NS", name="", value="dc1")
     for name in ("", "dc1", "DC1.ad.test.lan", "_ldap._tcp", "x._msdcs", "DomainDnsZones"):
         web.fails("/dns/new", "domain itself", type="A", name=name, value="192.168.1.66")
     before = dc("dig", "+short", "@127.0.0.1", "_ldap._tcp.ad.test.lan", "SRV")[1]
@@ -349,7 +421,7 @@ def test_dns_shows_records_registered_by_pcs(web):
 
     assert update(b'update add odd.ad.test.lan 900 TXT "a\\255b"') == 0 and update(b"update add odd.ad.test.lan 900 MX 10 nas.ad.test.lan") == 0
     text = web.get("/dns").text
-    assert r"a\xffb" in text and "10 nas.ad.test.lan" in text and '">odd.ad.test.lan</a>' not in text
+    assert r"a\xffb" in text and "Priority 10" in text and text.count('">odd.ad.test.lan</a>') == 1  # only MX
     assert update(b"update delete odd.ad.test.lan") == 0
     assert "odd.ad.test.lan" not in web.get("/dns").text
 

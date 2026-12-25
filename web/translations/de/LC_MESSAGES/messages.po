@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DomainBox 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-25 20:42+0000\n"
+"POT-Creation-Date: 2026-12-25 21:05+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: \n"
 "Language: de\n"
@@ -112,6 +112,14 @@ msgstr "Computer „%(name)s“ deaktiviert."
 #, python-format
 msgid "Computer “%(name)s” deleted."
 msgstr "Computer „%(name)s“ gelöscht."
+
+#, python-format
+msgid "DNS zone “%(name)s” deleted."
+msgstr "DNS-Zone „%(name)s“ gelöscht."
+
+#, python-format
+msgid "DNS zone for “%(name)s” created."
+msgstr "DNS-Zone für „%(name)s“ angelegt."
 
 #, python-format
 msgid "DNS record “%(name)s” deleted."
@@ -404,11 +412,27 @@ msgstr "Sperrschwelle"
 msgid "Lockout duration"
 msgstr "Sperrdauer"
 
+msgid "Please enter a network such as 192.168.1.0/24 or fd00:0:0:1::/64. IPv4 networks must end in /8, /16 or /24."
+msgstr "Bitte ein Netzwerk wie 192.168.1.0/24 oder fd00:0:0:1::/64 eingeben. IPv4-Netze müssen auf /8, /16 oder /24 enden."
+
+msgid "This DNS zone does not exist."
+msgstr "Diese DNS-Zone gibt es nicht."
+
+msgid "This DNS zone already exists."
+msgstr "Diese DNS-Zone gibt es bereits."
+
+msgid "Only zones for reverse lookups can be deleted here."
+msgstr "Hier können nur Reverse-Zonen gelöscht werden."
+
 msgid "This DNS record no longer exists."
 msgstr "Diesen DNS-Eintrag gibt es nicht mehr."
 
 msgid "Please select a record type."
 msgstr "Bitte einen Eintragstyp auswählen."
+
+#, python-format
+msgid "An alias (CNAME) must be the only record of a name, but “%(name)s” would have several."
+msgstr "Ein Alias (CNAME) muss der einzige Eintrag eines Namens sein, „%(name)s“ hätte aber mehrere."
 
 #, python-format
 msgid "The domain itself uses “%(name)s”. This record cannot be created here."
@@ -417,15 +441,15 @@ msgstr "Die Domäne selbst verwendet „%(name)s“. Dieser Eintrag kann hier ni
 msgid "This DNS record already exists."
 msgstr "Diesen DNS-Eintrag gibt es bereits."
 
-#, python-format
-msgid "An alias (CNAME) must be the only record of a name, but “%(name)s” would have several."
-msgstr "Ein Alias (CNAME) muss der einzige Eintrag eines Namens sein, „%(name)s“ hätte aber mehrere."
-
-msgid "This kind of DNS record can only be changed with the Windows DNS console."
-msgstr "Diese Art von DNS-Eintrag lässt sich nur mit der Windows-DNS-Konsole ändern."
-
 msgid "The domain needs this DNS record. It cannot be changed here."
 msgstr "Die Domäne braucht diesen DNS-Eintrag. Er kann hier nicht geändert werden."
+
+msgid "This DNS record can only be changed with the Windows DNS console."
+msgstr "Dieser DNS-Eintrag lässt sich nur mit der Windows-DNS-Konsole ändern."
+
+#, python-format
+msgid "This address does not belong to the zone %(zone)s."
+msgstr "Diese Adresse gehört nicht zur Zone %(zone)s."
 
 msgid "The name may only contain letters, digits, hyphens, underscores and dots."
 msgstr "Der Name darf nur Buchstaben ohne Umlaute, Ziffern, Bindestriche, Unterstriche und Punkte enthalten."
@@ -436,15 +460,24 @@ msgstr "Bitte eine gültige IPv4-Adresse eingeben, zum Beispiel 192.168.1.20."
 msgid "Please enter a valid IPv6 address, for example fd00::20."
 msgstr "Bitte eine gültige IPv6-Adresse eingeben, zum Beispiel fd00::20."
 
+#, python-format
+msgid "Please enter a text without umlauts or line breaks (at most %(limit)s characters)."
+msgstr "Bitte einen Text ohne Umlaute und Zeilenumbrüche eingeben (höchstens %(limit)s Zeichen)."
+
 msgid "Please enter the name of the target host, for example nas or www.example.com."
 msgstr "Bitte den Namen des Zielrechners eingeben, zum Beispiel nas oder www.example.com."
 
 msgid "An alias cannot point to itself."
 msgstr "Ein Alias kann nicht auf sich selbst zeigen."
 
-#, python-format
-msgid "Please enter a text without umlauts or line breaks (at most %(limit)s characters)."
-msgstr "Bitte einen Text ohne Umlaute und Zeilenumbrüche eingeben (höchstens %(limit)s Zeichen)."
+msgid "Priority"
+msgstr "Priorität"
+
+msgid "Weight"
+msgstr "Gewichtung"
+
+msgid "Port"
+msgstr "Port"
 
 msgid "Lifetime (TTL)"
 msgstr "Gültigkeitsdauer (TTL)"
@@ -643,14 +676,29 @@ msgstr "nie"
 msgid "DNS records"
 msgstr "DNS-Einträge"
 
-msgid "Automatic"
-msgstr "Automatisch"
-
 msgid "Search DNS records"
 msgstr "DNS-Einträge suchen"
 
+msgid "Create reverse zone"
+msgstr "Reverse-Zone anlegen"
+
 msgid "Create DNS record"
 msgstr "DNS-Eintrag anlegen"
+
+msgid "With a reverse zone, the domain controller also finds the name for an address (PTR records). Windows PCs can then register there themselves."
+msgstr "Mit einer Reverse-Zone findet der Domain Controller auch zu einer Adresse den Namen (PTR-Einträge). Windows-PCs können sich dort dann selbst eintragen."
+
+msgid "Network"
+msgstr "Netzwerk"
+
+msgid "For example 192.168.1.0/24 or fd00:0:0:1::/64"
+msgstr "Zum Beispiel 192.168.1.0/24 oder fd00:0:0:1::/64"
+
+msgid "DNS zones"
+msgstr "DNS-Zonen"
+
+msgid "Names for the addresses of this network. Records that PCs registered themselves are marked “Automatic”."
+msgstr "Namen zu den Adressen dieses Netzwerks. Einträge, die PCs selbst angelegt haben, sind mit „Automatisch“ markiert."
 
 #, python-format
 msgid "Names in the domain %(realm)s. Windows PCs register their own address, these records are marked “Automatic”."
@@ -661,6 +709,9 @@ msgstr "Typ"
 
 msgid "Value"
 msgstr "Wert"
+
+msgid "Automatic"
+msgstr "Automatisch"
 
 msgid "No DNS record found."
 msgstr "Kein DNS-Eintrag gefunden."
@@ -674,6 +725,13 @@ msgstr "Einträge des Domain Controllers"
 msgid "PCs find the domain through these records. They are maintained automatically and cannot be changed here."
 msgstr "Über diese Einträge finden die PCs die Domäne. Sie werden automatisch gepflegt und können hier nicht geändert werden."
 
+msgid "Delete zone"
+msgstr "Zone löschen"
+
+#, python-format
+msgid "Delete zone “%(name)s” with all its records?"
+msgstr "Zone „%(name)s“ mit allen Einträgen löschen?"
+
 msgid "IPv4 address, for example 192.168.1.20"
 msgstr "IPv4-Adresse, zum Beispiel 192.168.1.20"
 
@@ -683,8 +741,26 @@ msgstr "IPv6-Adresse, zum Beispiel fd00::20"
 msgid "Alias: the name of the target host, for example nas or www.example.com"
 msgstr "Alias: der Name des Zielrechners, zum Beispiel nas oder www.example.com"
 
+msgid "The mail server for this name, for example mail"
+msgstr "Der Mailserver für diesen Namen, zum Beispiel mail"
+
+msgid "The name server responsible for this name. The domain controller only announces it and does not forward queries to it."
+msgstr "Der zuständige Nameserver für diesen Namen. Der Domain Controller gibt ihn nur bekannt und leitet keine Anfragen an ihn weiter."
+
+msgid "The name of the host with this address, for example nas"
+msgstr "Der Name des Rechners mit dieser Adresse, zum Beispiel nas"
+
+msgid "The host that offers the service, for example nas"
+msgstr "Der Rechner, der den Dienst anbietet, zum Beispiel nas"
+
 msgid "Any text, without surrounding quotation marks"
 msgstr "Beliebiger Text, ohne umschließende Anführungszeichen"
+
+msgid "The lowest value is used first."
+msgstr "Der kleinste Wert kommt zuerst zum Zug."
+
+msgid "Distributes the load among equal priorities."
+msgstr "Verteilt die Last bei gleicher Priorität."
 
 #, python-format
 msgid "Delete DNS record “%(name)s” (%(type)s)?"
@@ -693,9 +769,18 @@ msgstr "DNS-Eintrag „%(name)s“ (%(type)s) löschen?"
 msgid "The PC registered this record itself and overwrites changes the next time it does so."
 msgstr "Der PC hat diesen Eintrag selbst angelegt und überschreibt Änderungen beim nächsten Mal."
 
+msgid "Address or name"
+msgstr "Adresse oder Name"
+
+msgid "IP address from this network"
+msgstr "IP-Adresse aus diesem Netzwerk"
+
 #, python-format
 msgid "For example nas for nas.%(zone)s. Leave empty for the domain itself."
 msgstr "Zum Beispiel nas für nas.%(zone)s. Leer lassen für die Domäne selbst."
+
+msgid "Service and protocol come first, for example _sip._tcp."
+msgstr "Dienst und Protokoll stehen vorn, zum Beispiel _sip._tcp."
 
 msgid "In seconds. Other devices remember the record for this long."
 msgstr "In Sekunden. So lange merken sich andere Geräte den Eintrag."

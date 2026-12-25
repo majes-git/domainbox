@@ -119,13 +119,17 @@ domain apply there. To target a PC with specific policies, move it to an organiz
 
 ## DNS records
 
-Under "DNS", the web interface manages records of the types A, AAAA, CNAME and TXT in the zone of the domain, for
-example `nas.ad.example.com` for the NAS. Windows PCs register their own addresses, these records are marked
-"Automatic". A wildcard such as `*.apps` works as well.
+Under "DNS", the web interface manages records of the types A, AAAA, CNAME, MX, NS, SRV and TXT in the zone of the
+domain, for example `nas.ad.example.com` for the NAS. Windows PCs register their own addresses, these records are
+marked "Automatic". A wildcard such as `*.apps` works as well.
 
-The records that PCs need to find the domain are listed separately and cannot be changed there. For everything else,
-such as SRV and MX records or reverse lookup zones, use the DNS console on a Windows PC in the domain (optional
-feature "RSAT: DNS Server Tools"). Both can be used side by side.
+To find names for addresses (PTR records), create a reverse zone for your network there, for example
+`192.168.1.0/24`. PCs can then register in it themselves.
+
+The records that PCs need to find the domain are listed separately and cannot be changed. The DC does not forward
+queries for a subdomain delegated with NS records to its name server, a limitation of the DNS server in Samba. For
+everything else, use the DNS console on a Windows PC in the domain (optional feature "RSAT: DNS Server Tools"). Both
+can be used side by side.
 
 ## Printers
 

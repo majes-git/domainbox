@@ -1,17 +1,28 @@
 {% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('DNS records') }}{% endblock %}
-{% macro flags(r) %}{% if r.dynamic %}<span class="tag">{{ _('Automatic') }}</span>{% endif %}{% endmacro %}
+{% macro value(r) %}{% if r.type == 'SRV' %}{{ r.target }}:{{ r.port }} <span class="text-body-secondary small">{{ _('Priority') }} {{ r.priority }}, {{ _('Weight') }} {{ r.weight }}</span>{% elif r.type == 'MX' %}{{ r.target }} <span class="text-body-secondary small">{{ _('Priority') }} {{ r.priority }}</span>{% else %}{{ r.value|truncate(120) }}{% endif %}{% endmacro %}
 {% block content %}
-<div class="head"><h1 class="title">{{ _('DNS records') }} <span class="count">{{ items|length }}</span></h1>{{ m.search(q, _('Search DNS records')) }}<a class="btn btn-primary" href="{{ url_for('dns_record') }}">{{ _('Create DNS record') }}</a></div>
-<p class="lead-text">{{ _('Names in the domain %(realm)s. Windows PCs register their own address, these records are marked “Automatic”.', realm=config.REALM) }}</p>
+<div class="head"><h1 class="title">{{ _('DNS records') }} <span class="count">{{ items|length }}</span></h1>
+  <form class="search" role="search"><i class="bi bi-search" aria-hidden="true"></i><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _('Search DNS records') }}" aria-label="{{ _('Search DNS records') }}">{% if not zone.is_domain %}<input type="hidden" name="zone" value="{{ zone.name }}">{% endif %}</form>
+  <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#new" aria-expanded="{{ 'true' if request.method == 'POST' else 'false' }}" aria-controls="new">{{ _('Create reverse zone') }}</button>
+  <a class="btn btn-primary" href="{{ dns_url('dns_record', zone) }}">{{ _('Create DNS record') }}</a></div>
+<div class="collapse{{ ' show' if request.method == 'POST' }}" id="new"><section class="panel narrow"><h2>{{ _('Create reverse zone') }}</h2>
+  <p>{{ _('With a reverse zone, the domain controller also finds the name for an address (PTR records). Windows PCs can then register there themselves.') }}</p>
+  <form method="post" class="row g-3">{{ m.csrf() }}<input type="hidden" name="action" value="create-zone">
+    {{ m.field('network', _('Network'), network, required=true, help=_('For example 192.168.1.0/24 or fd00:0:0:1::/64')) }}
+    <div class="col-12"><button class="btn btn-primary">{{ _('Create') }}</button></div>
+  </form></section></div>
+{% if zones|length > 1 %}<nav class="nav nav-pills zones" aria-label="{{ _('DNS zones') }}">{% for z in zones %}<a class="nav-link{{ ' active' if z == zone.name }}" href="{{ url_for('dns', zone=none if loop.first else z) }}"{{ ' aria-current="page"'|safe if z == zone.name }}>{{ z }}</a>{% endfor %}</nav>{% endif %}
+<p class="lead-text mt-0">{% if zone.is_reverse %}{{ _('Names for the addresses of this network. Records that PCs registered themselves are marked “Automatic”.') }}{% else %}{{ _('Names in the domain %(realm)s. Windows PCs register their own address, these records are marked “Automatic”.', realm=zone.name) }}{% endif %}</p>
 <div class="panel flush table-responsive"><table class="table table-hover align-middle dns">
-  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Type') }}</th><th>{{ _('Value') }}</th><th class="d-none d-md-table-cell"></th></tr></thead>
-  <tbody>{% for r in items %}<tr><td class="text-break"><div class="named">{{ m.tile('globe2') }}{% if r.editable %}<a href="{{ url_for('dns_record', rid=r.id) }}">{{ r.fqdn }}</a>{% else %}<span>{{ r.fqdn }}</span>{% endif %}</div></td><td><span class="tag muted">{{ r.type }}</span></td><td class="text-break address">{{ r.value|truncate(120) }}</td><td class="d-none d-md-table-cell text-end">{{ flags(r) }}</td></tr>
+  <thead><tr><th>{{ _('Address') if zone.is_reverse else _('Name') }}</th><th>{{ _('Type') }}</th><th>{{ _('Value') }}</th><th class="d-none d-md-table-cell"></th></tr></thead>
+  <tbody>{% for r in items %}<tr><td class="text-break"><div class="named">{{ m.tile('globe2') }}{% if r.editable %}<a href="{{ dns_url('dns_record', zone, rid=r.id) }}">{{ r.label }}</a>{% else %}<span>{{ r.label }}</span>{% endif %}</div></td><td><span class="tag muted">{{ r.type }}</span></td><td class="text-break address">{{ value(r) }}</td><td class="d-none d-md-table-cell text-end">{% if r.dynamic %}<span class="tag">{{ _('Automatic') }}</span>{% endif %}</td></tr>
   {% else %}{{ m.empty(4, 'globe2', _('No DNS record found.') if q else _('No DNS records of your own yet.')) }}{% endfor %}</tbody>
 </table></div>
 {% if system %}<details class="system"{{ ' open' if q }}><summary class="list-title">{{ _('Records of the domain controller') }} <span class="count">{{ system|length }}</span></summary>
 <p>{{ _('PCs find the domain through these records. They are maintained automatically and cannot be changed here.') }}</p>
 <div class="panel flush table-responsive"><table class="table align-middle">
   <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Type') }}</th><th>{{ _('Value') }}</th></tr></thead>
-  <tbody>{% for r in system %}<tr><td class="text-break">{{ r.fqdn }}</td><td><span class="tag muted">{{ r.type }}</span></td><td class="text-break">{{ r.value }}</td></tr>{% endfor %}</tbody>
+  <tbody>{% for r in system %}<tr><td class="text-break">{{ r.label }}</td><td><span class="tag muted">{{ r.type }}</span></td><td class="text-break">{{ value(r) }}</td></tr>{% endfor %}</tbody>
 </table></div></details>{% endif %}
+{% if zone.is_reverse %}{{ m.action('delete-zone', _('Delete zone'), 'outline-danger', _('Delete zone “%(name)s” with all its records?', name=zone.name)) }}{% endif %}
 {% endblock %}
