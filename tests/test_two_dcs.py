@@ -3,6 +3,7 @@
 DC_URL=https://172.30.0.10 DC_CONTAINER=dc1 DC2_URL=https://172.30.0.20 DC2_CONTAINER=dc2 pytest tests/test_two_dcs.py
 Only run against a test domain. The main DC is stopped and started again.
 """
+import hashlib
 import os
 import re
 import subprocess
@@ -11,7 +12,7 @@ import time
 import pytest
 import requests
 
-from test_web import BASE, CONTAINER, PASSWORD, URL, Web, guid
+from test_web import BASE, CONTAINER, PASSWORD, URL, Web, dns_page, guid
 
 CONTAINER2 = os.environ.get("DC2_CONTAINER", "dc2")
 URL2 = os.environ.get("DC2_URL")
@@ -74,6 +75,34 @@ def test_users_replicate_in_both_directions(web, web2):
         wait(lambda: on(target, "samba-tool", "user", "show", name)[0] == 0)
         source.ok(f"/users/{uid}", action="delete")
         wait(lambda: on(target, "samba-tool", "user", "show", name)[0] != 0)
+
+
+def resolve(container, name, kind):
+    return on(container, "dig", "+short", "@127.0.0.1", f"{name}.ad.test.lan", kind)[1].split()
+
+
+def test_dns_records_on_both_dcs(web, web2):
+    names = [on(c, "hostname", "-s")[1].strip().lower() for c in (CONTAINER, CONTAINER2)]
+    for w, own, other, record in ((web, CONTAINER, CONTAINER2, "vom-ersten"), (web2, CONTAINER2, CONTAINER, "vom-zweiten")):
+        w.ok("/dns/new", type="A", name=record, value="192.168.1.40")
+        page = dns_page(w, record, "A")
+        # Each DC protects the records of both
+        token = re.search(r'name="csrf_token" value="([^"]+)"', w.get(page).text).group(1)
+        for name in names:
+            w.fails("/dns/new", "domain itself", type="A", name=name, value="192.168.1.66")
+            w.fails("/dns/new", "domain itself", type="NS", name="", value=name)
+            address = resolve(own, name, "A")
+            assert len(address) == 1
+            assert not re.search(rf'">{name}\.ad\.test\.lan</a>', w.get("/dns").text)
+            rid = hashlib.sha256(f"{name}\0A\0{address[0]}".encode()).hexdigest()[:32]
+            for data in ({"action": "delete"}, {"value": "192.168.1.66"}):
+                r = w.s.post(f"{w.url}/dns/{rid}", data={"csrf_token": token, **data}, headers={"Referer": w.url + page})
+                assert "domain needs this DNS record" in r.text
+            assert resolve(own, name, "A") == address
+        # Changes reach the other DC
+        wait(lambda: resolve(other, record, "A") == ["192.168.1.40"])
+        w.ok(page, action="delete")
+        wait(lambda: not resolve(other, record, "A"))
 
 
 def test_policy_edited_on_second_dc(web, web2):

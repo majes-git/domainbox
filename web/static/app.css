@@ -207,3 +207,20 @@ h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 1rem; }
   .facts { grid-template-columns: 1fr; gap: 0; }
   .facts dd { margin-bottom: .75rem; }
 }
+
+/* --- DNS --- */
+.system > summary { cursor: pointer; font-size: 1.05rem; font-weight: 650; }
+@media (max-width: 575.98px) { .dns .tile { display: none; } }
+/* Shows only the fields of the selected record type, works without JavaScript */
+.dns-form [data-for] { display: none; }
+.dns-form:has(option[value="A"]:checked) [data-for~="A"],
+.dns-form:has(option[value="AAAA"]:checked) [data-for~="AAAA"],
+.dns-form:has(option[value="CNAME"]:checked) [data-for~="CNAME"],
+.dns-form:has(option[value="MX"]:checked) [data-for~="MX"],
+.dns-form:has(option[value="NS"]:checked) [data-for~="NS"],
+.dns-form:has(option[value="PTR"]:checked) [data-for~="PTR"],
+.dns-form:has(option[value="SRV"]:checked) [data-for~="SRV"],
+.dns-form:has(option[value="TXT"]:checked) [data-for~="TXT"] { display: block; }
+.zones { gap: .4rem; margin-bottom: 1.25rem; }
+.zones .nav-link { color: var(--accent); padding: .35rem .8rem; border: 1px solid var(--line); background: #fff; overflow-wrap: anywhere; }
+.zones .nav-link.active { color: #fff; background: var(--accent); border-color: var(--accent); }
