@@ -42,6 +42,13 @@ Then delete `ADMIN_PASSWORD` from `.env`, open `https://<DC_IP>/` and sign in as
 warns about the self-signed certificate. To use your own, store it as `data/samba/web/tls.crt` and `tls.key` and
 run `docker compose restart`.
 
+`ADMIN_PASSWORD` is only used to create the domain. Changing it in `.env` later has no effect. If signing in fails
+or you forgot the password, set a new one:
+
+```sh
+docker compose exec dc samba-tool user setpassword Administrator
+```
+
 Like any other password, the one of `Administrator` expires after 42 days. You can change that under
 "Password policy", or for a single user with "Password never expires".
 

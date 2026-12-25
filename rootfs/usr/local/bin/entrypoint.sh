@@ -123,11 +123,17 @@ if [[ ! -e $STATE/private/sam.ldb ]]; then
     die "The domain could not be provisioned."
   fi
   write_identity
+  provisioned=1
   log "Domain provisioned. You can now delete ADMIN_PASSWORD from .env."
 elif [[ -e $CONF/identity ]]; then
   current=$(printf '%s\n%s\n%s' "$REALM_UC" "$DOMAIN_UC" "${HOST^^}")
   [[ "$current" == "$(cat "$CONF/identity")" ]] \
     || die "REALM, DOMAIN or host name do not match the existing domain ($(tr '\n' ' ' < "$CONF/identity"))."
+fi
+
+if [[ -n "${ADMIN_PASSWORD:-}" && -z "${provisioned:-}" ]]; then
+  log "NOTE: ADMIN_PASSWORD is ignored because the domain already exists. To set a new password:"
+  log "      docker compose exec dc samba-tool user setpassword Administrator"
 fi
 
 touch "$CONF/custom.conf"
