@@ -1,22 +1,23 @@
-{% extends "base.html" %}{% block title %}{{ _('Overview') }}{% endblock %}
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Overview') }}{% endblock %}
 {% block content %}
-<h1>{{ _('Overview') }}</h1>
+<div class="head"><h1 class="title">{{ _('Overview') }}</h1></div>
 {% if locked %}<div class="alert alert-warning">{{ _('Locked after failed attempts:') }} {% for u in locked %}<a class="alert-link" href="{{ url_for('user', guid=u.guid) }}">{{ u.account }}</a>{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
-<div class="counts">
-  {% for endpoint, label, n in [('users', _('Users'), users|length), ('computers', _('Computers'), clients|length), ('groups', _('Custom groups'), groups|length), ('gpos', _('Policies'), gpos|length)] %}
-  <a href="{{ url_for(endpoint) }}"><strong>{{ n }}</strong><span>{{ label }}</span></a>
+<div class="counts panel flush">
+  {% for endpoint, label, icon, n in [('users', _('Users'), 'person', users|length), ('computers', _('Computers'), 'pc-display', clients|length), ('groups', _('Custom groups'), 'people', groups|length), ('gpos', _('Policies'), 'sliders', gpos|length)] %}
+  <a href="{{ url_for(endpoint) }}">{{ m.tile(icon) }}<span><strong>{{ n }}</strong><small>{{ label }}</small></span></a>
   {% endfor %}
 </div>
-<section>
+<div class="split">
+<section class="panel main">
   <h2>{{ _('Add a Windows 11 PC') }}</h2>
   <ol class="steps">
     <li>{{ _('On the PC, set %(ip)s as the only DNS server, or hand out this address through the DHCP server of your router.', ip=config.DC_IP) }}</li>
     <li>{{ _('Settings → Accounts → Access work or school → Connect → “Join this device to a local Active Directory domain”.') }}</li>
     <li>{{ _('Enter %(realm)s as the domain, confirm with an admin account and restart.', realm=config.REALM) }}</li>
   </ol>
-  <p class="text-body-secondary mb-0">{{ _('Windows 11 Home cannot join a domain. Pro, Enterprise or Education is required.') }}</p>
+  <p class="note">{{ _('Windows 11 Home cannot join a domain. Pro, Enterprise or Education is required.') }}</p>
 </section>
-<section>
+<section class="panel side">
   <h2>{{ _('Domain') }}</h2>
   <dl class="facts">
     <dt>{{ _('Domain controller') }}</dt><dd>{{ config.DC_FQDN }}</dd>
@@ -24,4 +25,5 @@
     <dt>{{ _('Passwords expire') }}</dt><dd>{% if policy.max_age %}{{ _('after %(days)s days, including that of Administrator', days=policy.max_age) }} (<a href="{{ url_for('password_policy') }}">{{ _('change') }}</a>){% else %}{{ _('never') }}{% endif %}</dd>
   </dl>
 </section>
+</div>
 {% endblock %}

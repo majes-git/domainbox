@@ -1,15 +1,15 @@
 {% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Organizational units') }}{% endblock %}
 {% block content %}
-<h1>{{ _('Organizational units') }}</h1>
+<div class="head"><h1 class="title">{{ _('Organizational units') }} <span class="count">{{ items|length }}</span></h1></div>
 <p class="lead-text">{{ _('Folders for users and computers. Policies and printers can be assigned to a specific organizational unit.') }}</p>
-<ul class="list-group tree">{% for o in items %}
-  <li class="list-group-item d-flex justify-content-between align-items-center"><span class="depth-{{ [o.depth, 6]|min }}"><i class="bi bi-folder me-2"></i>{{ o.name }} <span class="text-body-secondary">{{ o.description }}</span></span>
+<div class="split"><div class="main"><ul class="list-group tree panel flush">{% for o in items %}
+  <li class="list-group-item"><span class="depth-{{ [o.depth, 6]|min }}"><i class="bi bi-folder" aria-hidden="true"></i>{{ o.name }} <span class="text-body-secondary">{{ o.description }}</span></span>
   {% if not o.critical %}{{ m.action('delete', _('Delete'), 'outline-danger', _('Delete organizational unit “%(name)s”?', name=o.name), {'guid': o.guid}) }}{% endif %}</li>{% endfor %}
-</ul>
-<section><h2>{{ _('Create organizational unit') }}</h2>
+</ul></div>
+<div class="side"><section class="panel"><h2>{{ _('Create organizational unit') }}</h2>
   <form method="post" class="row g-3">{{ m.csrf() }}
-    {{ m.field('name', _('Name'), form.name, required=true) }}{{ m.field('description', _('Description'), form.description) }}
-    <div class="col-md-6"><label class="form-label" for="f-parent">{{ _('Parent') }}</label><select class="form-select" id="f-parent" name="parent"><option value="{{ base }}">{{ _('Domain (top level)') }}</option>{% for o in items %}<option value="{{ o.dn }}"{{ ' selected' if form.parent == o.dn }}>{{ o.parent ~ ' / ' if o.depth else '' }}{{ o.name }}</option>{% endfor %}</select></div>
+    {{ m.field('name', _('Name'), form.name, required=true, col='col-12') }}{{ m.field('description', _('Description'), form.description, col='col-12') }}
+    <div class="col-12"><label class="form-label" for="f-parent">{{ _('Parent') }}</label><select class="form-select" id="f-parent" name="parent"><option value="{{ base }}">{{ _('Domain (top level)') }}</option>{% for o in items %}<option value="{{ o.dn }}"{{ ' selected' if form.parent == o.dn }}>{{ o.parent ~ ' / ' if o.depth else '' }}{{ o.name }}</option>{% endfor %}</select></div>
     <div class="col-12"><button class="btn btn-primary">{{ _('Create') }}</button></div>
-  </form></section>
+  </form></section></div></div>
 {% endblock %}

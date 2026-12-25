@@ -1,18 +1,20 @@
 {% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ u.name }}{% endblock %}
 {% block content %}
-<div class="head"><h1>{{ u.name }} {{ m.status(u) }}</h1>
+{{ m.back('users', _('Users')) }}
+<div class="head"><div class="title">{{ m.person(u.name) }}<h1>{{ u.name }}</h1>{{ m.status(u) }}</div>
   <div class="actions">
     {% if u.locked %}{{ m.action('unlock', _('Unlock'), 'primary') }}{% endif %}
     {% if u.disabled %}{{ m.action('enable', _('Enable')) }}{% else %}{{ m.action('disable', _('Disable')) }}{% endif %}
     {% if not u.critical %}{{ m.action('delete', _('Delete'), 'outline-danger', _('Permanently delete user “%(name)s”?', name=u.account)) }}{% endif %}
   </div>
 </div>
-<dl class="facts">
-  <dt>{{ _('Logon name') }}</dt><dd>{{ u.account }}</dd>
-  <dt>{{ _('Last sign-in') }}</dt><dd>{{ u.last_logon|when }}</dd>
-  <dt>{{ _('Password') }}</dt><dd>{% if u.must_change %}{{ _('must be changed at next sign-in') }}{% elif u.password_expires %}{{ _('expires on %(date)s', date=u.password_expires|day) }}{% else %}{{ _('never expires') }}{% endif %}</dd>
+<dl class="panel strip">
+  <div><dt>{{ _('Logon name') }}</dt><dd>{{ u.account }}</dd></div>
+  <div><dt>{{ _('Last sign-in') }}</dt><dd>{{ u.last_logon|when }}</dd></div>
+  <div><dt>{{ _('Password') }}</dt><dd>{% if u.must_change %}{{ _('must be changed at next sign-in') }}{% elif u.password_expires %}{{ _('expires on %(date)s', date=u.password_expires|day) }}{% else %}{{ _('never expires') }}{% endif %}</dd></div>
 </dl>
-<section><h2>{{ _('Details') }}</h2>
+<div class="split"><div class="main">
+<section class="panel"><h2>{{ _('Details') }}</h2>
   <form method="post" class="row g-3">{{ m.csrf() }}<input type="hidden" name="action" value="save">
     {{ m.field('givenName', _('First name'), u.fields.givenName) }}{{ m.field('sn', _('Last name'), u.fields.sn) }}
     {{ m.field('displayName', _('Display name'), u.fields.displayName) }}{{ m.field('mail', _('Email'), u.fields.mail, 'email') }}
@@ -21,15 +23,16 @@
     <div class="col-12">{{ m.check('never_expires', _('Password never expires'), u.never_expires) }}</div>
     <div class="col-12"><button class="btn btn-primary">{{ _('Save') }}</button></div>
   </form></section>
-<section><h2>{{ _('Reset password') }}</h2>
+<section class="panel"><h2>{{ _('Reset password') }}</h2>
   <form method="post" class="row g-3">{{ m.csrf() }}<input type="hidden" name="action" value="password">
     {{ m.field('password', _('New password'), type='password', required=true) }}{{ m.field('password2', _('Repeat new password'), type='password', required=true) }}
     <div class="col-12">{{ m.check('must_change', _('Change at next sign-in'), true) }}</div>
     <div class="col-12"><button class="btn btn-outline-secondary">{{ _('Set password') }}</button></div>
   </form></section>
-<section><h2>{{ _('Groups') }}</h2>
+</div><div class="side">
+<section class="panel"><h2>{{ _('Groups') }}</h2>
   <ul class="list-group mb-3">{% for x in u.groups %}
-    <li class="list-group-item d-flex justify-content-between align-items-center"><a href="{{ url_for('group', guid=x.guid) }}">{{ x.account }}</a>
+    <li class="list-group-item"><a href="{{ url_for('group', guid=x.guid) }}">{{ x.account }}</a>
       {% if x.primary %}<span class="text-body-secondary small">{{ _('Primary group') }}</span>{% else %}{{ m.action('leave', _('Remove'), extra={'group': x.guid}) }}{% endif %}</li>{% endfor %}
   </ul>
   <form method="post" class="row g-2">{{ m.csrf() }}<input type="hidden" name="action" value="join">
@@ -37,4 +40,5 @@
     <div class="col-auto"><button class="btn btn-outline-secondary">{{ _('Add') }}</button></div>
   </form></section>
 {{ m.move_form(u, containers) }}
+</div></div>
 {% endblock %}
