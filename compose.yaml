@@ -15,6 +15,7 @@ services:
       DNS_FORWARDER: ${DNS_FORWARDER:-}
       NTP_ALLOW: ${LAN_SUBNET}
       WEB_ADMIN_GROUP: ${WEB_ADMIN_GROUP:-Domain Admins}
+      WEB_MFA_REQUIRED: ${WEB_MFA_REQUIRED:-false}
       WEB_MGMT: ${MGMT_IP:+true}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
       TZ: ${TZ:-Europe/Berlin}

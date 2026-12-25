@@ -179,6 +179,7 @@ fi
 touch "$CONF/custom.conf"
 write_smb_conf
 dc-sync --share || log "WARNING: SYSVOL stays read-only until dc-sync can determine the main DC."
+dc-mfa setup || log "WARNING: The storage for two-step sign-in could not be prepared, dc-sync tries again."
 # Always ask the KDC of this DC. Found through DNS it could be another DC, which may be down or not know this one yet.
 cat > /etc/krb5.conf <<EOF
 [libdefaults]

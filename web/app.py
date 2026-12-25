@@ -19,6 +19,7 @@ import printers as printing
 from directory import GROUP_TYPES, DirectoryError, explain
 from dnszone import DEFAULT_NUMBERS, DEFAULT_TTL, NUMBERS, DnsZone
 from gpo import REG_TYPES, GroupPolicies
+from mfa import SecondFactor
 
 log = logging.getLogger("audit")
 SAMBA_ERRORS = (DirectoryError, ldb.LdbError, NTSTATUSError, RuntimeError)
@@ -46,7 +47,8 @@ def create_app(behind_proxy=False):
         SESSION_COOKIE_NAME="__Host-domainbox", PERMANENT_SESSION_LIFETIME=timedelta(hours=10),
         MAX_CONTENT_LENGTH=1024 * 1024, WTF_CSRF_TIME_LIMIT=None,
         BABEL_DEFAULT_TIMEZONE=os.environ.get("TZ") or "UTC",
-        REALM=os.environ["REALM"], DC_FQDN=os.environ["DC_FQDN"], DC_IP=os.environ.get("DC_IP", ""))
+        REALM=os.environ["REALM"], DC_FQDN=os.environ["DC_FQDN"], DC_IP=os.environ.get("DC_IP", ""),
+        MFA_REQUIRED=os.environ.get("WEB_MFA_REQUIRED", "").lower() == "true")
     if behind_proxy:  # only for the instance on the socket, where nginx always sets these headers
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
     CSRFProtect(app)
@@ -85,6 +87,22 @@ def create_app(behind_proxy=False):
             session.pop("user", None)  # not clear(): that would invalidate the CSRF token of an open login page
             return redirect(url_for("login"))
         g.user = session["user"]
+        return require_second_factor()
+
+    def require_second_factor():
+        """Checked on every request, so a session without second factor ends its access as soon as one is registered."""
+        try:
+            g.mfa = SecondFactor(g.d, g.d.guid_by_account(g.user))
+        except (DirectoryError, ldb.LdbError) as exc:
+            flash(failed(exc), "danger")
+            auth.logout(session.pop("sid", None))
+            return redirect(url_for("login"))
+        if request.endpoint == "logout":
+            return None
+        if g.mfa.active and not session.get("mfa"):
+            return None if request.endpoint == "verify" else redirect(url_for("verify"))
+        if app.config["MFA_REQUIRED"] and not g.mfa.active and request.endpoint != "security":
+            return redirect(url_for("security"))
         return None
 
     @app.errorhandler(CSRFError)
@@ -140,9 +158,31 @@ def create_app(behind_proxy=False):
             auth.logout(session.get("sid"))
             session.clear()
             session.update(sid=sid, user=user)
-            log.info("%s: signed in from %s", user, request.remote_addr)
-            return redirect(url_for("dashboard"))
+            log.info("%s: password accepted from %s", user, request.remote_addr)
+            return redirect(url_for("dashboard"))  # or to the second step, see require_second_factor()
         return render_template("login.html", username="")
+
+    @app.route("/login/verify", methods=["GET", "POST"])
+    def verify():
+        if session.get("mfa") or not g.mfa.active:
+            return redirect(url_for("dashboard"))
+        if request.method == "GET":
+            return render_template("verify.html")
+        if auth.second_factor_blocked(g.user):
+            flash(_("Too many failed attempts. Please try again in 5 minutes."), "danger")
+            return render_template("verify.html"), 429
+        method = g.mfa.verify(request.form.get("code", ""))
+        auth.second_factor_result(g.user, bool(method))
+        if not method:
+            log.info("%s: second factor rejected from %s", g.user, request.remote_addr)
+            flash(_("The code is incorrect or was already used."), "danger")
+            return render_template("verify.html"), 401
+        session["mfa"] = True
+        log.info("%s: second factor accepted from %s (%s)", g.user, request.remote_addr, method)
+        if method == "recovery code":
+            flash(_("You used a recovery code. Codes left: %(count)s.", count=g.mfa.recovery_codes_left), "warning")
+            return redirect(url_for("security"))
+        return redirect(url_for("dashboard"))
 
     @app.post("/logout")
     def logout():

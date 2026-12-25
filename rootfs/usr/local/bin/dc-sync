@@ -226,6 +226,13 @@ def set_share(domain, reload):
         subprocess.run(["smbcontrol", "smbd", "reload-config"], check=False)
 
 
+def prepare_mfa(domain):
+    """The storage for two-step sign-in, normally created at the start. Needed here if this DC has just become the main DC."""
+    if domain.is_main and not domain.sam.search(base=f"CN=System,{domain.sam.domain_dn()}", scope=ldb.SCOPE_ONELEVEL,
+                                                expression="(cn=DomainBox MFA)", attrs=["cn"]):
+        subprocess.run(["dc-mfa", "setup"], check=False)
+
+
 def announce_address(domain, controllers):
     """Tells the other DCs if the address of this one has changed.
 
@@ -288,6 +295,7 @@ def main():
         try:
             domain = Domain()
             set_share(domain, reload=True)
+            prepare_mfa(domain)
             error = None
             if domain.main is None:
                 error = "no DC holds the role of the main DC"

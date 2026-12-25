@@ -110,6 +110,15 @@ def login(username, password, address):
     return sid, username
 
 
+def second_factor_blocked(username):
+    return _throttle(f"mfa:{username.lower()}") >= MAX_FAILURES
+
+
+def second_factor_result(username, correct):
+    """Counted separately, because every correct password resets the counter of the account."""
+    _throttle(f"mfa:{username.lower()}", failed=not correct)
+
+
 def open_session(sid, username):
     """Directory connection for a valid session, otherwise None."""
     path = ticket_path(sid)

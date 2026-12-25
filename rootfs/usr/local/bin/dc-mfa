@@ -1,0 +1,101 @@
+#!/usr/bin/python3 -I
+"""Two-step sign-in of the web interface, on the server.
+
+dc-mfa list          shows the accounts that have a second factor
+dc-mfa reset USER    removes the second factor of an account, for example if the security key is lost
+dc-mfa setup         creates the container for the data (runs at every start)
+"""
+import json
+import os
+import sys
+import uuid
+
+import ldb
+from samba import param
+from samba.auth import system_session
+from samba.dcerpc import security
+from samba.ndr import ndr_pack, ndr_unpack
+from samba.samdb import SamDB
+
+RECORDS = "serviceBindingInformation"  # see /opt/web/mfa.py
+
+
+def connect():
+    lp = param.LoadParm()
+    lp.load("/etc/samba/smb.conf")
+    sam = SamDB(url=lp.samdb_url(), session_info=system_session(), lp=lp)
+    return sam, ldb.Dn(sam, f"CN=DomainBox MFA,CN=System,{sam.domain_dn()}")
+
+
+def exists(sam, dn):
+    try:
+        return bool(sam.search(base=dn, scope=ldb.SCOPE_BASE, attrs=["cn"]))
+    except ldb.LdbError as exc:
+        if exc.args[0] == ldb.ERR_NO_SUCH_OBJECT:
+            return False
+        raise
+
+
+def setup(sam, container):
+    # Only on the main DC. If two DCs created it at the same time, one of the two would be discarded.
+    owner = sam.search(base=sam.domain_dn(), scope=ldb.SCOPE_BASE, attrs=["fSMORoleOwner"])[0]
+    if ldb.Dn(sam, str(owner["fSMORoleOwner"][0])) != ldb.Dn(sam, sam.get_dsServiceName()):
+        return
+    trustees = ["SY", "DA"]
+    name = os.environ.get("WEB_ADMIN_GROUP", "Domain Admins")
+    group = sam.search(base=sam.domain_dn(), scope=ldb.SCOPE_SUBTREE, attrs=["objectSid"],
+                       expression=f"(&(objectClass=group)(sAMAccountName={ldb.binary_encode(name)}))")
+    if group:
+        sid = str(ndr_unpack(security.dom_sid, group[0]["objectSid"][0]))
+        if sid != f"{sam.get_domain_sid()}-{security.DOMAIN_RID_ADMINS}":
+            trustees.append(sid)
+    # Protected: nothing is inherited from above, in particular not the read access of all users
+    sddl = "O:DAG:DAD:PAI" + "".join(f"(A;CI;GA;;;{t})" for t in trustees)
+    descriptor = ndr_pack(security.descriptor.from_sddl(sddl, security.dom_sid(sam.get_domain_sid())))
+    if not exists(sam, container):
+        sam.add({"dn": container, "objectClass": "container", "nTSecurityDescriptor": descriptor,
+                 "description": "Second factor for the web interface of DomainBox"})
+        return
+    for msg in sam.search(base=container, scope=ldb.SCOPE_SUBTREE, attrs=["cn"]):
+        change = ldb.Message(msg.dn)
+        change["sd"] = ldb.MessageElement(descriptor, ldb.FLAG_MOD_REPLACE, "nTSecurityDescriptor")
+        sam.modify(change)
+
+
+def account(sam, guid):
+    try:
+        found = sam.search(base=f"<GUID={uuid.UUID(guid)}>", scope=ldb.SCOPE_BASE, attrs=["sAMAccountName"])
+        return str(found[0]["sAMAccountName"][0])
+    except (ldb.LdbError, ValueError, KeyError, IndexError):
+        return f"deleted account {guid}"
+
+
+def show(sam, container):
+    for msg in sam.search(base=container, scope=ldb.SCOPE_ONELEVEL, attrs=["cn", RECORDS]):
+        types = [json.loads(bytes(r))["type"] for r in msg.get(RECORDS, [])]
+        codes = types.count("recovery")
+        if len(types) > codes:
+            print(f"{account(sam, str(msg['cn'][0]))}: {len(types) - codes} security keys, {codes} recovery codes")
+
+
+def reset(sam, container, name):
+    found = sam.search(base=sam.domain_dn(), scope=ldb.SCOPE_SUBTREE, attrs=["objectGUID"],
+                       expression=f"(&(objectClass=user)(sAMAccountName={ldb.binary_encode(name)}))")
+    if not found:
+        sys.exit(f"ERROR: There is no account named {name}.")
+    dn = ldb.Dn(sam, f"CN={uuid.UUID(bytes_le=bytes(found[0]['objectGUID'][0]))},{container}")
+    if not exists(sam, dn):
+        sys.exit(f"{name} has no second factor.")
+    sam.delete(dn)
+    print(f"The second factor of {name} was removed. The password alone is enough until a new one is set up.")
+
+
+match sys.argv[1:]:
+    case ["setup"]:
+        setup(*connect())
+    case ["list"]:
+        show(*connect())
+    case ["reset", name]:
+        reset(*connect(), name)
+    case _:
+        sys.exit(__doc__.strip())
