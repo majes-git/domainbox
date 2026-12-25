@@ -1,4 +1,5 @@
 """Web interface for the Samba domain controller."""
+import ipaddress
 import logging
 import os
 from datetime import timedelta
@@ -15,6 +16,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import auth
 import printers as printing
 from directory import GROUP_TYPES, DirectoryError, explain
+from dnszone import DEFAULT_NUMBERS, DEFAULT_TTL, NUMBERS, DnsZone
 from gpo import REG_TYPES, GroupPolicies
 
 log = logging.getLogger("audit")
@@ -290,6 +292,60 @@ def create_app(behind_proxy=False):
         else:
             abort(400)
         return redirect(url_for("computer", guid=guid))
+
+    # --- DNS ---------------------------------------------------------------------
+    def dns_zone():
+        """The zone from ?zone=, without it the zone of the domain."""
+        return DnsZone(g.d, request.args.get("zone"))
+
+    def dns_url(endpoint, zone, **values):
+        return url_for(endpoint, zone=None if zone.is_domain else zone.name, **values)
+
+    def dns_label(name, kind, value):
+        return f"{name} {kind} {value[:60]}{'…' if len(value) > 60 else ''}"
+
+    @app.route("/dns", methods=["GET", "POST"])
+    def dns():
+        zone, form = dns_zone(), request.form
+        if request.method == "POST":
+            if form.get("action") == "delete-zone":
+                if attempt(N_("DNS zone “%(name)s” deleted."), zone.name, zone.delete_zone):
+                    return redirect(url_for("dns"))
+                return redirect(dns_url("dns", zone))
+            network = form.get("network", "").strip()
+            name = attempt(N_("DNS zone for “%(name)s” created."), network, zone.create_reverse_zone, network)
+            if name:
+                return redirect(url_for("dns", zone=name))
+        else:
+            network = str(ipaddress.ip_network(f"{app.config['DC_IP']}/24", strict=False)) if app.config["DC_IP"] else ""
+        items = zone.all(query())
+        return render_template("dns.html", items=[r for r in items if not r["system"]], system=[r for r in items if r["system"]],
+                               q=query(), zone=zone, zones=zone.zones(), network=network, dns_url=dns_url)
+
+    @app.route("/dns/new", methods=["GET", "POST"], defaults={"rid": None})
+    @app.route("/dns/<rid>", methods=["GET", "POST"])
+    def dns_record(rid):
+        zone, form = dns_zone(), request.form
+        record = zone.get(rid) if rid else None
+        values = DEFAULT_NUMBERS | {"type": zone.types[0], "ttl": DEFAULT_TTL}
+        if record:
+            values |= record | {"value": record["target"]}
+        if request.method == "POST":
+            if record and form.get("action") == "delete":
+                label = dns_label(record["label"], record["type"], record["value"])
+                done = attempt(N_("DNS record “%(name)s” deleted."), label, zone.delete, record)
+            else:
+                values |= form.to_dict()
+                kind = record["type"] if record else form.get("type", "")
+                name = record["label"] if record else form.get("name", "").strip() or "@"
+                label = dns_label(name, kind, " ".join([*(form.get(n, "") for n in NUMBERS.get(kind, ())), form.get("value", "").strip()]))
+                if record:
+                    done = attempt(N_("DNS record “%(name)s” saved."), label, zone.save, record, form)
+                else:
+                    done = attempt(N_("DNS record “%(name)s” created."), label, zone.create, form)
+            if done:
+                return redirect(dns_url("dns", zone))
+        return render_template("dns_record.html", r=record, form=values, zone=zone, dns_url=dns_url)
 
     # --- Organizational units ----------------------------------------------------
     @app.route("/ous", methods=["GET", "POST"])

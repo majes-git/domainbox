@@ -4,7 +4,7 @@ An Active Directory domain for Windows 11 PCs in a single Docker container, desi
 (UGREEN, Synology, QNAP) or any other Linux machine with Docker.
 
 - **Domain controller:** Samba 4.23 with DNS, Kerberos, LDAP, SYSVOL and signed time, functional level 2016
-- **Web interface:** users, groups, computers, organizational units, printers, group policies, password policy.
+- **Web interface:** users, groups, computers, DNS records, organizational units, printers, group policies, password policy.
   Available in English and German. It follows the browser language and can be switched in the top right corner.
 - **Daily backup** at 02:30 to `data/backup`
 
@@ -117,6 +117,20 @@ would make PCs contact the wrong one. If the NAS has a firewall, allow the port 
 New PCs end up in the `Computers` container. This is not an organizational unit, so only policies for the entire
 domain apply there. To target a PC with specific policies, move it to an organizational unit in the web interface.
 
+## DNS records
+
+Under "DNS", the web interface manages records of the types A, AAAA, CNAME, MX, NS, SRV and TXT in the zone of the
+domain, for example `nas.ad.example.com` for the NAS. Windows PCs register their own addresses, these records are
+marked "Automatic". A wildcard such as `*.apps` works as well.
+
+To find names for addresses (PTR records), create a reverse zone for your network there, for example
+`192.168.1.0/24`. PCs can then register in it themselves.
+
+The records that PCs need to find the domain are listed separately and cannot be changed. The DC does not forward
+queries for a subdomain delegated with NS records to its name server, a limitation of the DNS server in Samba. For
+everything else, use the DNS console on a Windows PC in the domain (optional feature "RSAT: DNS Server Tools"). Both
+can be used side by side.
+
 ## Printers
 
 The web interface creates a policy named "DomainBox printers". Its startup script syncs the printers of each PC
@@ -192,7 +206,7 @@ internet.
 | `rootfs/usr/local/bin/entrypoint.sh` | First-start provisioning, restore |
 | `rootfs/etc/supervisord.conf` | Services: Samba, chrony, web interface, backup |
 | `web/app.py` | Pages of the web interface |
-| `web/directory.py`, `web/gpo.py`, `web/printers.py` | AD, group policies, printers |
+| `web/directory.py`, `web/gpo.py`, `web/printers.py`, `web/dnszone.py` | AD, group policies, printers, DNS |
 | `web/catalog.py` | Windows settings on offer, extend here |
 | `web/translations/` | Translations |
 | `tests/` | Tests, see the top of `test_web.py` for the integration tests |

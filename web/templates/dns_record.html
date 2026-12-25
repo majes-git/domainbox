@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ r.label if r else _('Create DNS record') }}{% endblock %}
+{% set hints = {'A': _('IPv4 address, for example 192.168.1.20'), 'AAAA': _('IPv6 address, for example fd00::20'), 'CNAME': _('Alias: the name of the target host, for example nas or www.example.com'), 'MX': _('The mail server for this name, for example mail'), 'NS': _('The name server responsible for this name. The domain controller only announces it and does not forward queries to it.'), 'PTR': _('The name of the host with this address, for example nas'), 'SRV': _('The host that offers the service, for example nas'), 'TXT': _('Any text, without surrounding quotation marks')} %}
+{% set numbers = [('priority', _('Priority'), 'MX SRV', _('The lowest value is used first.')), ('weight', _('Weight'), 'SRV', _('Distributes the load among equal priorities.')), ('port', _('Port'), 'SRV', '')] %}
+{% block content %}
+<a class="back" href="{{ dns_url('dns', zone) }}"><i class="bi bi-chevron-left" aria-hidden="true"></i>{{ _('DNS records') }}</a>
+<div class="head"><div class="title">{% if r %}{{ m.tile('globe2') }}{% endif %}<h1>{{ r.label if r else _('Create DNS record') }}</h1>{% if r %}<span class="tag muted">{{ r.type }}</span>{% endif %}</div>{% if r and r.editable %}<div class="actions">{{ m.action('delete', _('Delete'), 'outline-danger', _('Delete DNS record “%(name)s” (%(type)s)?', name=r.label, type=r.type)) }}</div>{% endif %}</div>
+{% if r and not r.editable %}<div class="alert alert-warning">{{ _('The domain needs this DNS record. It cannot be changed here.') if r.system else _('This DNS record can only be changed with the Windows DNS console.') }}</div>{% endif %}
+{% if r and r.dynamic %}<div class="alert alert-warning">{{ _('The PC registered this record itself and overwrites changes the next time it does so.') }}</div>{% endif %}
+<div class="panel narrow"><form method="post" class="row g-3{{ ' dns-form' if not r }}">{{ m.csrf() }}
+  {% if not r %}
+  <div class="col-md-6"><label class="form-label" for="f-type">{{ _('Type') }}</label><select class="form-select" id="f-type" name="type">{% for t in zone.types %}<option value="{{ t }}"{{ ' selected' if form.type == t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label" for="f-name">{{ _('Address or name') if zone.is_reverse else _('Name') }}</label>
+    <input class="form-control" id="f-name" name="name" value="{{ form.name or '' }}" autocomplete="off">
+    <div class="form-text">{% if zone.is_reverse %}{{ _('IP address from this network') }}{% else %}{{ _('For example nas for nas.%(zone)s. Leave empty for the domain itself.', zone=zone.name) }}<span data-for="SRV">{{ _('Service and protocol come first, for example _sip._tcp.') }}</span>{% endif %}</div></div>
+  {% endif %}
+  <div class="col-12"><label class="form-label" for="f-value">{{ _('Value') }}</label>
+    <input class="form-control" id="f-value" name="value" value="{{ form.value or '' }}" required autocomplete="off">
+    {% if r %}<div class="form-text">{{ hints[r.type] }}</div>{% else %}{% for t in zone.types %}<div class="form-text" data-for="{{ t }}">{{ hints[t] }}</div>{% endfor %}{% endif %}</div>
+  {% for name, label, kinds, help in numbers %}{% if not r or r.type in kinds.split() %}
+  <div class="col-md-4" data-for="{{ kinds }}"><label class="form-label" for="f-{{ name }}">{{ label }}</label>
+    <input class="form-control" id="f-{{ name }}" name="{{ name }}" type="number" value="{{ form[name] }}" autocomplete="off">
+    {% if help %}<div class="form-text">{{ help }}</div>{% endif %}</div>{% endif %}{% endfor %}
+  {{ m.field('ttl', _('Lifetime (TTL)'), form.ttl|string, type='number', help=_('In seconds. Other devices remember the record for this long.'), col='col-12 col-md-6') }}
+  {% if not r or r.editable %}<div class="col-12"><button class="btn btn-primary">{{ _('Save') if r else _('Create') }}</button> <a class="btn btn-link" href="{{ dns_url('dns', zone) }}">{{ _('Cancel') }}</a></div>{% endif %}
+</form></div>
+{% endblock %}
