@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Groups') }}{% endblock %}
 {% block content %}
-<div class="head"><h1>{{ _('Groups') }}</h1>{{ m.search(q, _('Search groups')) }}<button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#new">{{ _('Create group') }}</button></div>
-<div class="collapse{{ ' show' if form }}" id="new"><section>
+<div class="head"><h1 class="title">{{ _('Groups') }} <span class="count">{{ items|length }}</span></h1>{{ m.search(q, _('Search groups')) }}<button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#new" aria-expanded="{{ 'true' if form else 'false' }}" aria-controls="new">{{ _('Create group') }}</button></div>
+<div class="collapse{{ ' show' if form }}" id="new"><section class="panel">
   <form method="post" class="row g-3">{{ m.csrf() }}
     {{ m.field('name', _('Name'), form.name, required=true) }}{{ m.field('description', _('Description'), form.description) }}
     <div class="col-md-6"><label class="form-label" for="f-type">{{ _('Scope') }}</label><select class="form-select" id="f-type" name="type">{% for k, v in types.items() %}<option value="{{ k }}"{{ ' selected' if form.type == k }}>{{ v[0] }}</option>{% endfor %}</select><div class="form-text">{{ _('If in doubt, use “Global”.') }}</div></div>
@@ -9,10 +9,10 @@
     <div class="col-12"><button class="btn btn-primary">{{ _('Create') }}</button></div>
   </form></section></div>
 {% for title, rows in [(_('Custom groups'), items|rejectattr('critical')|list), (_('System groups'), items|selectattr('critical')|list)] %}
-{% if rows or loop.first %}<h2>{{ title }}</h2>
-<div class="table-responsive"><table class="table table-hover align-middle">
-  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Description') }}</th><th class="text-end">{{ _('Members') }}</th></tr></thead>
-  <tbody>{% for x in rows %}<tr><td class="text-nowrap"><a href="{{ url_for('group', guid=x.guid) }}">{{ x.account }}</a></td><td>{{ x.description }}</td><td class="text-end">{{ x.members }}</td></tr>
-  {% else %}<tr><td colspan="3" class="text-body-secondary">{{ _('No group found.') }}</td></tr>{% endfor %}</tbody>
+{% if rows or loop.first %}<h2 class="list-title">{{ title }}</h2>
+<div class="panel flush table-responsive"><table class="table table-hover align-middle">
+  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Description') }}</th><th class="number">{{ _('Members') }}</th></tr></thead>
+  <tbody>{% for x in rows %}<tr><td class="text-nowrap"><div class="named">{{ m.tile('people') }}<a href="{{ url_for('group', guid=x.guid) }}">{{ x.account }}</a></div></td><td>{{ x.description }}</td><td class="number">{{ x.members }}</td></tr>
+  {% else %}{{ m.empty(3, 'people', _('No group found.')) }}{% endfor %}</tbody>
 </table></div>{% endif %}{% endfor %}
 {% endblock %}

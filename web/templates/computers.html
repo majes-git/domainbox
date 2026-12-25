@@ -1,15 +1,15 @@
 {% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Computers') }}{% endblock %}
 {% block content %}
-<div class="head"><h1>{{ _('Computers') }}</h1>{{ m.search(q, _('Search computers')) }}<button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#new">{{ _('Prepare computer') }}</button></div>
-<div class="collapse{{ ' show' if form }}" id="new"><section>
+<div class="head"><h1 class="title">{{ _('Computers') }} <span class="count">{{ items|length }}</span></h1>{{ m.search(q, _('Search computers')) }}<button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#new" aria-expanded="{{ 'true' if form else 'false' }}" aria-controls="new">{{ _('Prepare computer') }}</button></div>
+<div class="collapse{{ ' show' if form }}" id="new"><section class="panel">
   <p>{{ _('Joining the domain creates the computer account automatically. Prepare it if the PC should be in a specific organizational unit right away.') }}</p>
   <form method="post" class="row g-3">{{ m.csrf() }}
     {{ m.field('name', _('Computer name'), form.name, required=true) }}{{ m.field('description', _('Description'), form.description) }}{{ m.container_select(containers, form.parent or containers[1].dn) }}
     <div class="col-12"><button class="btn btn-primary">{{ _('Create') }}</button></div>
   </form></section></div>
-<div class="table-responsive"><table class="table table-hover align-middle">
-  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Operating system') }}</th><th>{{ _('Description') }}</th><th>{{ _('Location in directory') }}</th><th>{{ _('Last sign-in') }}</th><th>{{ _('Status') }}</th></tr></thead>
-  <tbody>{% for c in items %}<tr><td><a href="{{ url_for('computer', guid=c.guid) }}">{{ c.name }}</a></td><td>{{ c.os }} {{ c.os_version }}</td><td>{{ c.description }}</td><td>{{ c.parent }}</td><td>{{ c.last_logon|day }}</td><td>{% if c.is_dc %}<span class="badge text-bg-primary">{{ _('Domain controller') }}</span>{% else %}{{ m.status(c) }}{% endif %}</td></tr>
-  {% else %}<tr><td colspan="6" class="text-body-secondary">{{ _('No computer found.') }}</td></tr>{% endfor %}</tbody>
+<div class="panel flush table-responsive"><table class="table table-hover align-middle">
+  <thead><tr><th>{{ _('Name') }}</th><th class="d-none d-md-table-cell">{{ _('Operating system') }}</th><th class="d-none d-md-table-cell">{{ _('Description') }}</th><th class="d-none d-xl-table-cell">{{ _('Location in directory') }}</th><th class="d-none d-xl-table-cell">{{ _('Last sign-in') }}</th><th>{{ _('Status') }}</th></tr></thead>
+  <tbody>{% for c in items %}<tr><td class="text-nowrap"><div class="named">{{ m.tile('hdd-network' if c.is_dc else 'pc-display') }}<a href="{{ url_for('computer', guid=c.guid) }}">{{ c.name }}</a></div></td><td class="d-none d-md-table-cell">{{ c.os }} {{ c.os_version }}</td><td class="d-none d-md-table-cell">{{ c.description }}</td><td class="d-none d-xl-table-cell">{{ c.parent }}</td><td class="d-none d-xl-table-cell">{{ c.last_logon|day }}</td><td>{% if c.is_dc %}<span class="tag">{{ _('Domain controller') }}</span>{% else %}{{ m.status(c) }}{% endif %}</td></tr>
+  {% else %}{{ m.empty(6, 'pc-display', _('No computer found.')) }}{% endfor %}</tbody>
 </table></div>
 {% endblock %}

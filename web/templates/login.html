@@ -3,7 +3,7 @@
 <html lang="{{ language }}">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Anmelden · {{ config.REALM }} · DomainBox</title>
+  <title>{{ _('Sign in') }} · {{ config.REALM }} · DomainBox</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}">
@@ -11,8 +11,10 @@
   <script defer src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
 </head>
 <body>
-<main class="login px-3">
-  <div class="d-flex justify-content-between align-items-start"><h1>{{ config.REALM }}</h1>{% include "language.html" %}</div>
+<main class="login"><div class="login-box">
+  {% include "brand.html" %}
+  <div class="panel">
+  <div class="d-flex justify-content-between align-items-center mb-2"><h1>{{ _('Sign in') }}</h1>{% include "language.html" %}</div>
   <p class="text-body-secondary">{{ _('Sign in with an account that may manage the domain.') }}</p>
   {% include "flashes.html" %}
   <form method="post" class="d-grid gap-3">{{ m.csrf() }}
@@ -23,6 +25,7 @@
       <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required></div>
     <button class="btn btn-primary">{{ _('Sign in') }}</button>
   </form>
-</main>
+  </div>
+</div></main>
 </body>
 </html>

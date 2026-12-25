@@ -34,22 +34,31 @@
 
 {% macro search(q, placeholder) %}
 <form class="search" role="search">
-  <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}">
+  <i class="bi bi-search" aria-hidden="true"></i><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}">
 </form>
 {% endmacro %}
 
 {% macro status(x) %}
-{% if x.locked %}<span class="badge text-bg-warning">{{ _('Locked') }}</span>
-{% elif x.disabled %}<span class="badge text-bg-secondary">{{ _('Disabled') }}</span>
-{% else %}<span class="badge text-bg-success">{{ _('Active') }}</span>{% endif %}
+{% if x.locked %}<span class="status warn">{{ _('Locked') }}</span>
+{% elif x.disabled %}<span class="status">{{ _('Disabled') }}</span>
+{% else %}<span class="status ok">{{ _('Active') }}</span>{% endif %}
 {% endmacro %}
 
 {% macro move_form(x, containers) %}
-<section>
+<section class="panel">
   <h2>{{ _('Location in directory') }}</h2>
-  <form method="post" class="row g-3 align-items-end">{{ csrf() }}<input type="hidden" name="action" value="move">
+  <form method="post" class="row g-2 align-items-end">{{ csrf() }}<input type="hidden" name="action" value="move">
     {{ container_select(containers, x.parent_dn, label=_('Organizational unit'), col='col') }}
     <div class="col-auto"><button class="btn btn-outline-secondary">{{ _('Move') }}</button></div>
   </form>
 </section>
 {% endmacro %}
+
+{# The mark of an object: initials for people, an icon for everything else #}
+{% macro tile(icon) %}<span class="tile" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>{% endmacro %}
+
+{% macro person(name) %}{% set words = name.replace(',', ' ').replace('.', ' ').split() or ['?'] %}<span class="tile person" aria-hidden="true">{{ (words[0][0] ~ (words[-1][0] if words|length > 1 else ''))|upper }}</span>{% endmacro %}
+
+{% macro back(endpoint, label) %}<a class="back" href="{{ url_for(endpoint) }}"><i class="bi bi-chevron-left" aria-hidden="true"></i>{{ label }}</a>{% endmacro %}
+
+{% macro empty(columns, icon, message) %}<tr><td colspan="{{ columns }}" class="empty"><i class="bi bi-{{ icon }}" aria-hidden="true"></i>{{ message }}</td></tr>{% endmacro %}

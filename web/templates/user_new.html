@@ -1,12 +1,13 @@
 {% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('Create user') }}{% endblock %}
 {% block content %}
-<h1>{{ _('Create user') }}</h1>
-<form method="post" class="row g-3 narrow">{{ m.csrf() }}
+{{ m.back('users', _('Users')) }}
+<div class="head"><h1 class="title">{{ _('Create user') }}</h1></div>
+<div class="panel narrow"><form method="post" class="row g-3">{{ m.csrf() }}
   {{ m.field('givenName', _('First name'), form.givenName) }}{{ m.field('sn', _('Last name'), form.sn) }}
   {{ m.field('account', _('Logon name'), form.account, required=true, help=_('At most 20 characters, for example j.doe')) }}{{ m.field('mail', _('Email'), form.mail, 'email') }}
   {{ m.field('password', _('Initial password'), type='password', required=true) }}{{ m.field('password2', _('Repeat initial password'), type='password', required=true) }}
   {{ m.container_select(containers, form.parent or '') }}{{ m.field('description', _('Description'), form.description) }}
   <div class="col-12">{{ m.check('must_change', _('Change password at first sign-in'), form.must_change or not form) }}</div>
   <div class="col-12"><button class="btn btn-primary">{{ _('Create') }}</button> <a class="btn btn-link" href="{{ url_for('users') }}">{{ _('Cancel') }}</a></div>
-</form>
+</form></div>
 {% endblock %}
