@@ -206,6 +206,59 @@ The web interface offers a selection of common Windows 11 settings plus arbitrar
 else, use Microsoft's Group Policy Management on a Windows PC in the domain (optional feature "RSAT: Group Policy
 Management Tools"). Both can be used side by side.
 
+## Files and profiles on the NAS
+
+Users can have the same files and settings on every PC. There are two ways, which can be combined:
+
+- **Folder redirection** keeps folders such as Desktop and Documents directly on the NAS. Usually the better choice, because
+  nothing is copied at sign-in. Set it up in a group policy, on the "User" tab.
+- **Roaming profile** copies the whole Windows profile from the NAS at sign-in and back at sign-out. Set the profile path on the
+  page of a user. Large profiles make both slow, and if a user is signed in to two PCs at once, changes can get lost.
+
+If you want both, start with folder redirection and add the profile path once the folders have moved. This keeps the profiles small.
+
+### Preparing the NAS
+
+The files are on the NAS (or another file server), not on the domain controller.
+
+1. Join the NAS to the domain, with `DC_IP` as its DNS server. On UGREEN (UGOS 1.20 or newer): Control Panel → Domain/LDAP.
+   Synology and QNAP offer this as well.
+2. If the NAS is not listed under "DNS", create an A record for it there. Always use its name in paths, not its address.
+3. Create **separate** shares, for example `users$` for redirected folders and `profiles$` for profiles. The `$` hides a share
+   from the network view. Turn off offline caching for `profiles$` if the NAS has such a setting.
+4. Give `Domain Users` read and write access to the shares.
+5. Sign in to a PC as `Administrator`, open the properties of the main folder of each share → Security → Advanced, disable
+   inheritance and set these permissions. Remove all others, otherwise users may be able to read the files of others.
+
+   | Account | Access | Applies to |
+   | --- | --- | --- |
+   | SYSTEM | Full control | This folder, subfolders and files |
+   | Administrators | Full control | This folder only |
+   | CREATOR OWNER | Full control | Subfolders and files only |
+   | Domain Users | List folder / read data, Create folders / append data, Read attributes, Read extended attributes, Read permissions, Traverse folder | This folder only |
+
+   These are the [permissions recommended by Microsoft](https://learn.microsoft.com/windows-server/storage/folder-redirection/deploy-folder-redirection).
+   If the NAS cannot store them, do not use it for this.
+6. Try it with a test user first, and check with a second user that they cannot open the folders of the first one.
+
+### Folder redirection
+
+Create a policy, open the "User" tab, enter the share (such as `\\nas\users$`), select the folders and link the policy to the
+organizational unit with the **users**. Windows creates `\\nas\users$\<user>\Documents` and so on, moves the existing files there and
+gives access only to the user. Administrators cannot open these folders without taking ownership.
+
+It takes effect at the second sign-in. To make it work at the first one, turn on "Wait for the network at startup" in a policy for
+the PCs. If it does not work, look for "Folder Redirection" in the application log of the Windows Event Viewer.
+
+If you turn off the redirection or remove the policy, the folders stay on the NAS, unless "copy the files back to the PC" was selected
+while the redirection was active. Settings made with the Windows console that differ per group are kept and can only be changed there.
+
+### Roaming profile
+
+Enter a path such as `\\nas\profiles$\%username%` on the page of the user. `%username%` is replaced when saving. The folder
+appears on the NAS after the next sign-in and sign-out, with the ending `.V6` that Windows adds. Leave this ending out in the path.
+A new path may take two sign-ins to apply.
+
 ## Backup and restore
 
 ```sh
@@ -271,6 +324,7 @@ internet.
 | `rootfs/etc/supervisord.conf` | Services: Samba, chrony, web interface, backup, sync |
 | `web/app.py` | Pages of the web interface |
 | `web/directory.py`, `web/gpo.py`, `web/printers.py`, `web/dnszone.py` | AD, group policies, printers, DNS |
+| `web/redirection.py` | File format of the folder redirection |
 | `web/controllers.py` | Several DCs: state, access to the main DC |
 | `web/catalog.py` | Windows settings on offer, extend here |
 | `web/translations/` | Translations |
@@ -281,8 +335,8 @@ and fill in the new entries in `web/translations/de/LC_MESSAGES/messages.po`:
 
 ```sh
 cd web
-pybabel extract -F babel.cfg -k N_ -k _l --no-location -o messages.pot .
-pybabel update -i messages.pot -d translations --no-fuzzy-matching --ignore-obsolete
+pybabel extract -F babel.cfg -k N_ -k _l --no-location --no-wrap -o messages.pot .
+pybabel update -i messages.pot -d translations --no-fuzzy-matching --ignore-obsolete --no-wrap
 ```
 
 The image build compiles the translations. `tests/test_translations.py` reports missing entries.

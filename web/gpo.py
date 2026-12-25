@@ -12,8 +12,9 @@ from samba.netcmd.gpcommon import create_directory_hier, smb_connection
 from samba.ntacls import dsacl2fsacl
 
 import catalog
+import redirection
 import regpol
-from directory import DirectoryError, number, text
+from directory import DirectoryError, check_unc, number, text
 
 GUID = re.compile(r"\{[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\}")
 DEFAULT_POLICIES = {"{31B2F340-016D-11D2-945F-00C04FB984F9}", "{6AC1786C-016F-11D2-945F-00C04FB984F9}"}
@@ -25,6 +26,8 @@ REGISTRY_CSE = "{35378EAC-683F-11D2-A89A-00C04FBBCFA2}"
 REGISTRY_TOOL = {"machine": "{D02B1F72-3407-48AE-BA88-E8213C6761F1}", "user": "{D02B1F73-3407-48AE-BA88-E8213C6761F1}"}
 SCRIPTS_CSE = "{42B5FAAE-6536-11D2-AE5A-0000F87571E3}"
 SCRIPTS_TOOL = "{40B6664F-4972-11D1-A7CA-0000F87571E3}"
+REDIRECTION_CSE = "{25537BA6-77A8-11D2-9B6C-0000F8080861}"
+REDIRECTION_TOOL = "{88E729D6-BDC1-11D1-BD2A-00C04FB9603F}"
 
 REG_TYPES = {"REG_SZ": 1, "REG_EXPAND_SZ": 2, "REG_DWORD": 4}
 TYPE_NAMES = {1: "REG_SZ", 2: "REG_EXPAND_SZ", 3: "REG_BINARY", 4: "REG_DWORD", 7: "REG_MULTI_SZ", 11: "REG_QWORD"}
@@ -248,3 +251,27 @@ class PolicyFiles:
 
     def _without(self, side, key, name):
         return [e for e in self.registry(side) if (e[0].lower(), e[1].lower()) != (key.lower(), name.lower())]
+
+    # --- Folder redirection -----------------------------------------------------------
+    def redirection(self):
+        """Current settings, or None if they were made in Windows and cannot be shown here."""
+        data = self.read(redirection.FILE)
+        if data is None:
+            return None if self.read(redirection.OLD_FILE) else {"root": "", "folders": [], "restore": False}
+        try:
+            return redirection.loads(data)
+        except redirection.Unsupported:
+            return None
+
+    def save_redirection(self, form, folders):
+        current = self.redirection()
+        if current is None:
+            raise DirectoryError(_("This folder redirection was set up in Windows and can only be changed there."))
+        root = check_unc(form.get("root"))
+        folders = [name for name in redirection.FOLDERS if name in folders]
+        if folders and not root:
+            raise DirectoryError(_("Please enter the share for the folders."))
+        wanted = {"root": root if folders else "", "folders": folders, "restore": bool(folders and form.get("restore"))}
+        if wanted != current:
+            self.write(redirection.FILE, redirection.dumps(**wanted))
+            self.commit("user", REDIRECTION_CSE, REDIRECTION_TOOL, bool(folders))

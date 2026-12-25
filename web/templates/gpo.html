@@ -22,6 +22,14 @@
   </div>{% endfor %}</section>{% endfor %}
   <div class="savebar"><button class="btn btn-primary">{{ _('Save settings') }}</button></div>
 </form>
+{% if side == 'user' %}<section class="panel"><h2>{{ _('Folder redirection') }}</h2>
+  {% if redirection is none %}<p>{{ _('This folder redirection was set up in Windows and can only be changed there.') }}</p>{% else %}
+  <p class="form-text">{{ _('Keeps these folders on a file server instead of the PC. Existing files are moved there. Takes effect at the second sign-in.') }}</p>
+  <form method="post" class="row g-3">{{ m.csrf() }}<input type="hidden" name="action" value="redirection"><input type="hidden" name="side" value="user">
+    {{ m.field('root', _('Share'), redirection.root, col='col-12', help=_('For example %(example)s. Windows creates a folder for each user there.', example='\\\\nas\\users$')) }}
+    <div class="col-12 d-flex flex-wrap column-gap-4">{% for id, label in folders.items() %}<div class="form-check"><input class="form-check-input" type="checkbox" id="f-folder-{{ id }}" name="folders" value="{{ id }}"{{ ' checked' if id in redirection.folders }}><label class="form-check-label" for="f-folder-{{ id }}">{{ label }}</label></div>{% endfor %}</div>
+    <div class="col-12">{{ m.check('restore', _('When the redirection ends, copy the files back to the PC (otherwise the folders stay on the file server)'), redirection.restore) }}</div>
+    <div class="col-12"><button class="btn btn-outline-secondary">{{ _('Save folder redirection') }}</button></div></form>{% endif %}</section>{% endif %}
 <section class="panel"><h2>{{ _('More registry values') }}</h2>
   {% if extra %}<div class="table-responsive mb-3"><table class="table inset align-middle"><thead><tr><th>{{ _('Key') }}</th><th>{{ _('Name') }}</th><th>{{ _('Value') }}</th><th></th></tr></thead><tbody>
   {% for e in extra %}<tr><td class="text-break">{{ e.key }}</td><td>{{ e.name }}</td><td class="text-break">{{ e.data }} <span class="text-body-secondary small">{{ e.type }}</span></td><td class="text-end">{{ m.action('remove-value', _('Remove'), extra={'side': side, 'key': e.key, 'name': e.name}) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
