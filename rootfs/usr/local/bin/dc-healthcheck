@@ -5,9 +5,12 @@ import socket
 import subprocess
 import sys
 
-for name, port in (("Kerberos", 88), ("LDAP", 389), ("SMB", 445), ("Web", 443)):
+# In shared address mode, the web interface only listens on DC_IP
+web = os.environ["DC_IP"] if os.environ.get("SHARED_IP") == "true" else "127.0.0.1"
+for name, ip, port in (("Kerberos", "127.0.0.1", 88), ("LDAP", "127.0.0.1", 389), ("SMB", "127.0.0.1", 445),
+                       ("Web", web, 443)):
     try:
-        socket.create_connection(("127.0.0.1", port), timeout=3).close()
+        socket.create_connection((ip, port), timeout=3).close()
     except OSError as exc:
         sys.exit(f"{name} (port {port}) does not respond: {exc}")
 query = subprocess.run(

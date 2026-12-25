@@ -21,7 +21,8 @@ An Active Directory domain for Windows 11 PCs in a single Docker container, desi
 - Docker with Compose. On UGREEN: the "Docker" app, plus SSH for the setup.
 - An ext4 or btrfs volume on the NAS, not a network share. The container checks this at startup.
 - A free static IP address on your LAN. The container gets it exclusively through macvlan, so there are no port
-  conflicts with services on the NAS. The NAS must use a wired connection for this.
+  conflicts with services on the NAS. The NAS must use a wired connection for this. On a machine that only runs
+  DomainBox, the container can [use the address of the machine](#sharing-the-address-of-the-docker-host) instead.
 - Windows 11 Pro, Enterprise or Education. The Home edition cannot join a domain.
 
 ## Installation
@@ -52,14 +53,39 @@ docker compose exec dc samba-tool user setpassword Administrator
 Like any other password, the one of `Administrator` expires after 42 days. You can change that under
 "Password policy", or for a single user with "Password never expires".
 
-**`DC_IP` must not be the address of the NAS itself.** The domain controller has its own address in the LAN. If both
-are the same, `https://<DC_IP>/` ends at the NAS and is refused.
+**`DC_IP` must not be the address of the NAS itself**, except in
+[shared address mode](#sharing-the-address-of-the-docker-host). The domain controller has its own address in the LAN.
+If both are the same, `https://<DC_IP>/` ends at the NAS and is refused.
 
 **`DC_IP` cannot be reached from the NAS itself.** This is how macvlan works and does not affect the PCs. Test from
 another device. To open the web interface at the address of the NAS as well, see the next section and set `MGMT_IP`
 to that address. This also works with a single network interface.
 
 To change `DC_IP` later, edit `.env`, run `docker compose up -d` and enter the new address as DNS server on the PCs.
+
+### Sharing the address of the Docker host
+
+On a server or virtual machine that only runs DomainBox, the domain controller can use the address of that machine. No
+second address is needed, and the web interface can also be opened from the machine itself. A NAS is usually not
+suitable, because its own file sharing already uses port 445.
+
+The machine needs a static address. In `.env`, set `DC_IP` to it and enable the mode:
+
+```sh
+DC_IP=192.168.1.10
+COMPOSE_FILE=compose.yaml:compose.shared-ip.yaml
+```
+
+Leave `LAN_GATEWAY` and `LAN_INTERFACE` in the file, they are not used in this mode. This requires Docker Compose
+2.24.4 or newer (`docker compose version`).
+
+An existing domain is kept when you switch. Run `docker compose down` **before** editing `.env`, then
+`docker compose up -d --build`. If `DC_IP` changes, enter the new address as DNS server on the PCs.
+
+The container uses the network of the host directly and listens only on `DC_IP` and `127.0.0.1`. If another program
+already uses one of the ports, the container does not start and `docker compose logs` lists the ports. If the host has a
+firewall, allow these ports from the LAN: TCP 53, 88, 135, 139, 389, 443, 445, 464, 636, 3268, 3269, 49152-65535 and
+UDP 53, 88, 123, 137, 138, 389, 464.
 
 ### Web interface on a second network interface
 
@@ -161,6 +187,7 @@ internet.
 
 | Path | Content |
 | --- | --- |
+| `compose.shared-ip.yaml` | Shared address mode |
 | `rootfs/usr/local/bin/entrypoint.sh` | First-start provisioning, restore |
 | `rootfs/etc/supervisord.conf` | Services: Samba, chrony, web interface, backup |
 | `web/app.py` | Pages of the web interface |

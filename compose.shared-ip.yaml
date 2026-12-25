@@ -1,0 +1,10 @@
+# Shared address mode: the DC uses the address of the Docker host instead of its own one.
+# Enable it with COMPOSE_FILE in .env. For machines on which the ports of the DC are free.
+services:
+  dc:
+    # Host network instead of published ports: behind NAT the DC would register its internal
+    # container address in DNS, and the PCs could not reach it.
+    network_mode: host
+    networks: !reset null
+    environment:
+      SHARED_IP: "true"
