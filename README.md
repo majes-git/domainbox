@@ -13,7 +13,7 @@ An Active Directory domain for Windows 11 PCs in a single Docker container, desi
 | ![Overview](docs/screenshots/overview.png) | ![Group policy](docs/screenshots/policy.png) |
 
 > **Status:** early version. Automated tests cover the container and web interface, and a Linux client has joined
-> the domain. It has not yet been tested with a real Windows 11 PC, on a UGREEN NAS or on ARM. Start with a single
+> the domain. A first Windows 11 PC has joined as well. It has not yet been tested on a UGREEN NAS or on ARM. Start with a single
 > test PC.
 
 ## Requirements
@@ -107,7 +107,8 @@ would make PCs contact the wrong one. If the NAS has a firewall, allow the port 
 
 1. The PC must use `DC_IP` as its **only** DNS server, otherwise it cannot find the domain. The easiest way is to
    set it in the DHCP server of your router. The DC forwards all other names to `DNS_FORWARDER`. If the router
-   also hands out IPv6 DNS servers, turn that off.
+   also hands out IPv6 DNS servers, turn that off. Otherwise Windows may ask the router instead of the DC and report
+   that the domain could not be found. To check, turn off IPv6 on the network adapter of the PC and try again.
 2. Settings → Accounts → Access work or school → Connect → "Join this device to a local Active Directory domain",
    or in PowerShell as administrator: `Add-Computer -DomainName ad.example.com -Restart`
 3. Confirm with `Administrator` and restart.
