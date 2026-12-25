@@ -11,6 +11,7 @@ services:
       DOMAIN: ${DOMAIN:?DOMAIN is missing in .env}
       DC_IP: ${DC_IP:?DC_IP is missing in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JOIN_DC: ${JOIN_DC:-}
       DNS_FORWARDER: ${DNS_FORWARDER:-}
       NTP_ALLOW: ${LAN_SUBNET}
       WEB_ADMIN_GROUP: ${WEB_ADMIN_GROUP:-Domain Admins}

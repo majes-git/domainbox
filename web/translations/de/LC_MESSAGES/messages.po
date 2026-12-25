@@ -474,6 +474,9 @@ msgstr "Abmelden"
 msgid "Main menu"
 msgstr "Hauptmenü"
 
+msgid "The main domain controller cannot be reached. Group policies and printers can be viewed here, but not changed."
+msgstr "Der Haupt-Domänencontroller ist nicht erreichbar. Gruppenrichtlinien und Drucker lassen sich hier ansehen, aber nicht ändern."
+
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -552,6 +555,38 @@ msgstr "Richtlinien"
 
 msgid "Add a Windows 11 PC"
 msgstr "Windows-11-PC aufnehmen"
+
+msgid "Domain controllers"
+msgstr "Domänencontroller"
+
+msgid "Main"
+msgstr "Haupt-DC"
+
+msgid "this one"
+msgstr "dieser"
+
+msgid "Not reachable"
+msgstr "Nicht erreichbar"
+
+#, python-format
+msgid "Not in sync since %(time)s"
+msgstr "Nicht synchron seit %(time)s"
+
+msgid "Waiting for the first sync"
+msgstr "Wartet auf den ersten Abgleich"
+
+msgid "In sync"
+msgstr "Synchron"
+
+msgid "Group policies out of date"
+msgstr "Gruppenrichtlinien veraltet"
+
+msgid "Running"
+msgstr "In Betrieb"
+
+#, python-format
+msgid "On the PC, set %(ips)s as the only DNS servers, or hand out these addresses through the DHCP server of your router."
+msgstr "Am PC %(ips)s als einzige DNS-Server eintragen, oder diese Adressen im DHCP-Server des Routers verteilen."
 
 #, python-format
 msgid ""

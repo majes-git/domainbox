@@ -1,5 +1,5 @@
 #!/bin/bash
-# Provisions the domain on the first start, then starts all services.
+# Provisions the domain or joins an existing one (JOIN_DC) on the first start, then starts all services.
 # "mgmt-proxy" only forwards HTTPS to the web interface of the DC container (service "mgmt").
 # "restore FILE" instead restores a dc-backup archive into an empty data directory.
 set -euo pipefail
@@ -27,9 +27,10 @@ REALM_LC=${REALM,,}; REALM_UC=${REALM^^}; DOMAIN_UC=${DOMAIN^^}
 [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,14}$ ]] || die "Host name '$HOST' is invalid (max. 15 characters)."
 [[ "${HOST^^}" != "$DOMAIN_UC" ]] || die "Host name and DOMAIN must not be the same."
 DC_IP=${DC_IP:-$(hostname -i | awk '{print $1}')}
-for ip in "$DC_IP" ${DNS_FORWARDER:-}; do
+for ip in "$DC_IP" ${DNS_FORWARDER:-} ${JOIN_DC:-}; do
   [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "'$ip' is not an IPv4 address."
 done
+[[ "$DC_IP" != "${JOIN_DC:-}" ]] || die "JOIN_DC is the address of the existing DC. This DC needs a different DC_IP."
 
 # --- Own address or address of the Docker host --------------------------------
 # On the host network, listen on DC_IP only. This also keeps the other addresses of the host
@@ -56,7 +57,8 @@ rm -f "$probe"; trap - EXIT
 # --- Name resolution: the DC asks itself --------------------------------------
 FQDN="${HOST,,}.$REALM_LC"
 { echo "127.0.0.1 localhost"; echo "$DC_IP $FQDN ${HOST,,}"; } > /etc/hosts
-printf 'search %s\nnameserver 127.0.0.1\n' "$REALM_LC" > /etc/resolv.conf
+use_dns() { printf 'search %s\nnameserver %s\n' "$REALM_LC" "$1" > /etc/resolv.conf; }
+use_dns 127.0.0.1
 
 write_smb_conf() {
   cat > "$SMB_CONF" <<EOF
@@ -79,15 +81,16 @@ $(printf '\t%s\n' "${NET_OPTIONS[@]}")
 	include = $CONF/custom.conf
 
 # ea support = no: otherwise user.NTACL would be exposed as an attribute over SMB
+# sysvol.conf: written by dc-sync, only the main DC accepts changes
 [sysvol]
 	path = $STATE/sysvol
-	read only = no
 	ea support = no
+	include = /etc/samba/sysvol.conf
 
 [netlogon]
 	path = $STATE/sysvol/$REALM_LC/scripts
-	read only = no
 	ea support = no
+	include = /etc/samba/sysvol.conf
 EOF
   chmod 644 "$SMB_CONF"
 }
@@ -113,7 +116,32 @@ if [[ "${1:-}" == restore ]]; then
   exit 0
 fi
 
-if [[ ! -e $STATE/private/sam.ldb ]]; then
+if [[ ! -e $STATE/private/sam.ldb && -n "${JOIN_DC:-}" ]]; then
+  # --- First start of an additional DC -----------------------------------------
+  [[ -n "${ADMIN_PASSWORD:-}" ]] || die "To join the domain, set ADMIN_PASSWORD to the password of Administrator in the existing domain."
+  use_dns "$JOIN_DC"
+  peer=$(JOIN_DC=$JOIN_DC REALM_LC=$REALM_LC DOMAIN_UC=$DOMAIN_UC HOST=$HOST dc-joincheck) || exit 1
+
+  log "Joining domain $REALM_LC through $peer ..."
+  rm -f "$SMB_CONF"
+  if ! PASSWD=$ADMIN_PASSWORD samba-tool domain join "$REALM_LC" DC --server="$peer" -U "$DOMAIN_UC\\Administrator" \
+      --dns-backend=SAMBA_INTERNAL --option="netbios name = ${HOST^^}" \
+      --option="ad dc functional level = 2016" --option="$ACL_OPTION" "${NET_OPTIONS[@]/#/--option=}" \
+      > /tmp/join.log 2>&1; then
+    tail -n 30 /tmp/join.log >&2
+    rm -rf "${STATE:?}/private" "${STATE:?}/sysvol"
+    die "This DC could not join the domain."
+  fi
+  write_identity
+  provisioned=1
+  touch "$CONF/custom.conf"
+  dc-sync --share
+  write_smb_conf
+  # Still through the other DC, because PCs may ask this one for group policies as soon as it runs
+  dc-sync --once || log "WARNING: The group policies could not be copied yet, this is retried every minute."
+  use_dns 127.0.0.1
+  log "Joined the domain. You can now delete ADMIN_PASSWORD from .env."
+elif [[ ! -e $STATE/private/sam.ldb ]]; then
   # --- First start -----------------------------------------------------------
   [[ -n "${ADMIN_PASSWORD:-}" ]] || die "ADMIN_PASSWORD must be set for the first start."
   classes=0
@@ -150,7 +178,21 @@ fi
 
 touch "$CONF/custom.conf"
 write_smb_conf
-cp "$STATE/private/krb5.conf" /etc/krb5.conf
+dc-sync --share || log "WARNING: SYSVOL stays read-only until dc-sync can determine the main DC."
+# Always ask the KDC of this DC. Found through DNS it could be another DC, which may be down or not know this one yet.
+cat > /etc/krb5.conf <<EOF
+[libdefaults]
+	default_realm = $REALM_UC
+	dns_lookup_realm = false
+[realms]
+	$REALM_UC = {
+		kdc = $DC_IP
+		default_domain = $REALM_LC
+	}
+[domain_realm]
+	${HOST,,} = $REALM_UC
+	.$REALM_LC = $REALM_UC
+EOF
 chmod 644 /etc/krb5.conf
 
 # --- Time service: signed NTP for domain members -----------------------------

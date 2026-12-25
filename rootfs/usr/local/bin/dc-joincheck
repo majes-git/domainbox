@@ -1,0 +1,62 @@
+#!/usr/bin/python3 -I
+"""Checks whether this DC can join the domain of JOIN_DC. Prints the full name of the existing DC.
+
+"samba-tool domain join" replaces an existing account of the same name without asking. A forgotten
+DC_HOSTNAME would therefore destroy the first DC, so this must be ruled out before the join.
+"""
+import os
+import sys
+import time
+
+import ldb
+from samba import NTSTATUSError, dsdb, param
+from samba.credentials import Credentials
+from samba.dcerpc import nbt
+from samba.net import Net
+from samba.samdb import SamDB
+
+PEER, REALM, DOMAIN, HOST = (os.environ[k] for k in ("JOIN_DC", "REALM_LC", "DOMAIN_UC", "HOST"))
+MAX_SKEW = 4 * 60  # Kerberos tolerates 5 minutes
+
+lp = param.LoadParm()
+lp.load_default()
+lp.set("realm", REALM.upper())
+lp.set("workgroup", DOMAIN)
+creds = Credentials()
+creds.guess(lp)
+
+try:
+    found = Net(creds, lp).finddc(address=PEER, flags=nbt.NBT_SERVER_LDAP | nbt.NBT_SERVER_DS)
+except NTSTATUSError as exc:
+    sys.exit(f"ERROR: No domain controller answers at JOIN_DC {PEER} ({exc.args[1]}). Is it running, and does a firewall "
+             "block its ports? A container with its own address cannot reach the machine it runs on.")
+if (found.dns_domain.lower(), found.domain_name.upper()) != (REALM, DOMAIN):
+    sys.exit(f"ERROR: {PEER} serves the domain {found.dns_domain} ({found.domain_name}). "
+             "REALM and DOMAIN must be the same as on the existing DC.")
+TAKEN = f"ERROR: The domain already has a computer named {HOST.upper()}. Set DC_HOSTNAME to an unused name."
+if found.pdc_name.strip("\\").upper() == HOST.upper():
+    sys.exit(TAKEN)
+
+creds.set_username("Administrator")
+creds.set_password(os.environ["ADMIN_PASSWORD"])
+creds.set_domain(DOMAIN)
+creds.set_realm(REALM.upper())
+try:
+    sam = SamDB(url=f"ldap://{found.pdc_dns_name}", lp=lp, credentials=creds)
+    skew = abs(ldb.string_to_time(str(sam.search(base="", scope=ldb.SCOPE_BASE, attrs=["currentTime"])[0]["currentTime"])) - time.time())
+    existing = sam.search(base=sam.domain_dn(), scope=ldb.SCOPE_SUBTREE, attrs=["userAccountControl"],
+                          expression=f"(sAMAccountName={ldb.binary_encode(HOST)}$)")
+except ldb.LdbError as exc:
+    if "LOGON_FAILURE" in str(exc) or exc.args[0] == ldb.ERR_INVALID_CREDENTIALS:
+        sys.exit("ERROR: ADMIN_PASSWORD is not the current password of Administrator in the existing domain.")
+    sys.exit(f"ERROR: Signing in to {found.pdc_dns_name} as Administrator failed: {exc.args[1]}")
+if skew > MAX_SKEW:
+    sys.exit(f"ERROR: The clocks of this machine and of {found.pdc_dns_name} differ by {skew:.0f} seconds. "
+             "Turn on time synchronization on both.")
+if existing:
+    message = TAKEN
+    if int(str(existing[0]["userAccountControl"])) & dsdb.UF_SERVER_TRUST_ACCOUNT:
+        message += (" If this is what remains of a DC that no longer exists or of an interrupted attempt, remove it on the "
+                    f"existing DC: samba-tool domain demote --remove-other-dead-server={HOST.upper()}")
+    sys.exit(message)
+print(found.pdc_dns_name)

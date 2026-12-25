@@ -74,15 +74,15 @@ def check_name(value, limit):
 
 
 class Directory:
-    def __init__(self, ticket, username):
-        self.username = username
+    def __init__(self, ticket, username, host=None):
+        self.ticket, self.username = ticket, username
         self.lp = param.LoadParm()
         self.lp.load(SMB_CONF)
         self.creds = Credentials()
         self.creds.guess(self.lp)
         self.creds.set_kerberos_state(MUST_USE_KERBEROS)
         self.creds.set_named_ccache(f"FILE:{ticket}", SPECIFIED, self.lp)
-        self.host = os.environ["DC_FQDN"]
+        self.host = host or os.environ["DC_FQDN"]
         try:
             self.sam = SamDB(url=f"ldap://{self.host}", lp=self.lp, credentials=self.creds)
         except ldb.LdbError as exc:

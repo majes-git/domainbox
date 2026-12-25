@@ -47,6 +47,7 @@
   </nav>
   <main class="content">
     {% include "flashes.html" %}
+    {% if g.main_dc_offline %}<div class="alert alert-warning">{{ _('The main domain controller cannot be reached. Group policies and printers can be viewed here, but not changed.') }}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
 </div>

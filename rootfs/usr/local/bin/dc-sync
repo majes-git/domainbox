@@ -1,0 +1,309 @@
+#!/usr/bin/python3 -I
+"""Keeps several domain controllers in step. Runs on every DC.
+
+Samba replicates the directory (users, computers, DNS, ...) itself, but not the files of the group
+policies in SYSVOL. Every other DC therefore copies them once a minute from the main DC, which is the
+one with the PDC emulator role. Windows also edits group policies there by default. If the role moves,
+the direction of the copy follows.
+
+Without arguments: run permanently. "--once": copy SYSVOL once. "--share": only write the share option.
+"""
+import json
+import os
+import re
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import ldb
+from samba import NTSTATUSError, param
+from samba.auth import system_session
+from samba.credentials import MUST_USE_KERBEROS, Credentials
+from samba.dcerpc import drsblobs, misc, security
+from samba.ndr import ndr_unpack
+from samba.netcmd import CommandError
+from samba.netcmd.gpcommon import smb_connection
+from samba.ntacls import setntacl
+from samba.samba3 import libsmb_samba_internal as libsmb
+from samba.samba3 import param as s3param
+from samba.samdb import SamDB
+from samba.auth_util import system_session_unix
+
+SMB_CONF = "/etc/samba/smb.conf"
+SHARE_CONF = Path("/etc/samba/sysvol.conf")  # included by the shares in smb.conf
+STATUS = Path("/run/dc-status.json")  # read by the web interface
+STATE = Path("/var/lib/samba")
+SYSVOL = STATE / "sysvol"
+WORK = STATE / "sync"  # same file system as SYSVOL, so that files can be moved into place
+INTERVAL = 60
+DEFAULT_POLICY = "{31B2F340-016D-11D2-945F-00C04FB984F9}"
+ALL_FILES = (libsmb.FILE_ATTRIBUTE_DIRECTORY | libsmb.FILE_ATTRIBUTE_ARCHIVE | libsmb.FILE_ATTRIBUTE_HIDDEN
+             | libsmb.FILE_ATTRIBUTE_SYSTEM | libsmb.FILE_ATTRIBUTE_READONLY)
+# File times only have a resolution of seconds. Files that changed recently are always read again,
+# otherwise two changes within one second could be missed. Longer than the clocks may differ.
+RECENT = 15 * 60
+EPOCH = 11644473600  # 1601 to 1970
+
+
+def log(message):
+    print(f"[sync] {message}", flush=True)
+
+
+class SyncError(Exception):
+    pass
+
+
+class Domain:
+    """The directory as this DC sees it."""
+
+    def __init__(self):
+        self.lp = param.LoadParm()
+        self.lp.load(SMB_CONF)
+        self.sam = SamDB(url=self.lp.samdb_url(), session_info=system_session(), lp=self.lp)
+        self.own = self.sam.get_dsServiceName()
+        owner = self.sam.search(base=self.sam.domain_dn(), scope=ldb.SCOPE_BASE, attrs=["fSMORoleOwner"])[0]
+        owner = ldb.Dn(self.sam, str(owner["fSMORoleOwner"][0]))
+        self.controllers = []
+        for msg in self.sam.search(base=f"CN=Sites,{self.sam.get_config_basedn()}", scope=ldb.SCOPE_SUBTREE,
+                                   expression="(objectClass=nTDSDSA)", attrs=["objectGUID"]):
+            server = self.sam.search(base=msg.dn.parent(), scope=ldb.SCOPE_BASE, attrs=["dNSHostName", "name"])[0]
+            self.controllers.append({
+                "guid": str(ndr_unpack(misc.GUID, msg["objectGUID"][0])),
+                "name": str(server["dNSHostName" if "dNSHostName" in server else "name"][0]).lower(),
+                "own": msg.dn == ldb.Dn(self.sam, self.own), "main": msg.dn == owner})
+        self.controllers.sort(key=lambda c: (not c["main"], c["name"]))
+        self.main = next((c for c in self.controllers if c["main"]), None)
+        self.is_main = bool(self.main and self.main["own"])
+
+    def replication(self):
+        """DSA GUID -> last success and number of failures, the worst of all partitions."""
+        result = {}
+        root = self.sam.search(base="", scope=ldb.SCOPE_BASE, attrs=["namingContexts"])[0]
+        for partition in root["namingContexts"]:
+            msg = self.sam.search(base=str(partition), scope=ldb.SCOPE_BASE, attrs=["repsFrom"])[0]
+            for blob in msg.get("repsFrom", []):
+                source = ndr_unpack(drsblobs.repsFromToBlob, blob).ctr
+                success = max(0, source.last_success // 10_000_000 - EPOCH)
+                entry = result.setdefault(str(source.source_dsa_obj_guid), {"last_success": success, "failures": 0})
+                entry["last_success"] = min(entry["last_success"], success)
+                entry["failures"] = max(entry["failures"], source.consecutive_sync_failures)
+        return result
+
+    def policies(self):
+        found = self.sam.search(base=f"CN=Policies,CN=System,{self.sam.domain_dn()}", scope=ldb.SCOPE_ONELEVEL,
+                                expression="(objectClass=groupPolicyContainer)", attrs=["name"])
+        return {str(m["name"]).upper() for m in found}
+
+
+class Copy:
+    """Copies SYSVOL from the main DC, including permissions, and deletes what no longer exists there."""
+
+    def __init__(self, domain):
+        self.realm = domain.lp.get("realm").lower()
+        self.sid = security.dom_sid(domain.sam.get_domain_sid())
+        self.policies = domain.policies()
+        self.s3 = s3param.get_context()
+        self.s3.load(SMB_CONF)
+        self.session = system_session_unix()
+        # Signed in with the computer account of this DC. smb_connection() requires signing.
+        creds = Credentials()
+        creds.guess(domain.lp)
+        creds.set_machine_account(domain.lp)
+        creds.set_kerberos_state(MUST_USE_KERBEROS)
+        try:
+            self.conn = smb_connection(domain.main["name"], "sysvol", domain.lp, creds)
+        except CommandError:
+            raise SyncError(f"{domain.main['name']} cannot be reached") from None
+        self.changes, self.errors = 0, []
+
+    def run(self):
+        WORK.mkdir(mode=0o700, exist_ok=True)
+        for leftover in WORK.glob("tmp*"):
+            leftover.unlink()
+        # Permissions as last read from the main DC
+        try:
+            self.known = json.loads((WORK / "acls.json").read_text())
+        except (OSError, ValueError):
+            self.known = {}
+        self.acls = {}
+        # An empty or damaged source must never wipe the copy
+        try:
+            names = {e["name"].upper() for e in self.conn.list(f"{self.realm}\\Policies", attribs=ALL_FILES)}
+        except NTSTATUSError as exc:
+            raise SyncError(f"the group policies on the main DC cannot be read: {exc.args[1]}") from None
+        if DEFAULT_POLICY not in names:
+            raise SyncError("the default policy is missing on the main DC, nothing was copied")
+        self.directory(self.realm, SYSVOL / self.realm)
+        temp = WORK / "acls.new"
+        temp.write_text(json.dumps(self.acls))
+        temp.replace(WORK / "acls.json")
+        if self.changes:
+            log(f"group policies: {self.changes} changes copied")
+        if self.errors:
+            raise SyncError(f"{len(self.errors)} entries could not be copied, first: {self.errors[0]}")
+
+    def permissions(self, path, local, force):
+        sddl = self.conn.get_acl(path, security.SECINFO_OWNER | security.SECINFO_GROUP | security.SECINFO_DACL,
+                                 security.SEC_STD_READ_CONTROL).as_sddl(self.sid)
+        if force or self.known.get(path) != sddl:
+            setntacl(self.s3, str(local), sddl, self.sid, self.session, use_ntvfs=False, service="sysvol")
+            self.changes += not force
+        self.acls[path] = sddl
+
+    def directory(self, path, local):
+        entries = [e for e in self.conn.list(path, attribs=ALL_FILES) if e["name"] not in (".", "..")]
+        if any("/" in e["name"] or "\0" in e["name"] for e in entries):
+            raise SyncError(f"invalid file name in {path}")
+        new = not local.is_dir() or local.is_symlink()
+        if new:
+            self.remove(local)
+            local.mkdir()
+            self.changes += 1
+        self.permissions(path, local, new)
+        # GPT.INI holds the version that tells the PCs about a change, so it comes last
+        for entry in sorted(entries, key=lambda e: (e["name"].upper() == "GPT.INI", e["name"])):
+            child, target = f"{path}\\{entry['name']}", local / entry["name"]
+            try:
+                if entry["attrib"] & libsmb.FILE_ATTRIBUTE_DIRECTORY:
+                    self.directory(child, target)
+                else:
+                    self.file(child, target, entry)
+            except (NTSTATUSError, OSError) as exc:
+                self.errors.append(f"{child}: {exc.args[1] if len(exc.args) > 1 else exc}")
+        keep = {e["name"] for e in entries}
+        for item in list(local.iterdir()):
+            # A policy that this DC still knows was not deleted, the main DC just does not have its files
+            if item.name not in keep and not (local.name == "Policies" and item.name.upper() in self.policies):
+                self.remove(item)
+                self.changes += 1
+
+    def file(self, path, local, entry):
+        try:
+            info = local.lstat()
+        except FileNotFoundError:
+            info = None
+        same = info and stat.S_ISREG(info.st_mode) and (info.st_size, int(info.st_mtime)) == (entry["size"], entry["mtime"])
+        if same and time.time() - entry["mtime"] > RECENT:
+            return self.permissions(path, local, False)
+        data = self.conn.loadfile(path)
+        if same and local.read_bytes() == data:
+            return self.permissions(path, local, False)
+        handle, temp = tempfile.mkstemp(dir=WORK)
+        try:
+            with open(handle, "wb") as out:
+                out.write(data)
+            self.permissions(path, temp, True)
+            os.utime(temp, (entry["mtime"], entry["mtime"]))
+            if info and stat.S_ISDIR(info.st_mode):
+                self.remove(local)
+            os.replace(temp, local)
+        except BaseException:
+            os.unlink(temp)
+            raise
+        self.changes += 1
+
+    @staticmethod
+    def remove(path):
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
+
+
+def set_share(domain, reload):
+    """Only the main DC accepts changes to SYSVOL, elsewhere the next copy would silently undo them."""
+    content = f"read only = {'no' if domain.is_main else 'yes'}\n"
+    if SHARE_CONF.exists() and SHARE_CONF.read_text() == content:
+        return
+    SHARE_CONF.write_text(content)
+    if reload:
+        log(f"this DC is {'now the main DC' if domain.is_main else 'no longer the main DC'}")
+        subprocess.run(["smbcontrol", "smbd", "reload-config"], check=False)
+
+
+def announce_address(domain, controllers):
+    """Tells the other DCs if the address of this one has changed.
+
+    They replicate from the address in their own DNS. As long as that is the old one, they cannot reach this
+    DC, and would therefore never receive the new one through replication.
+    """
+    own = next(c["name"] for c in controllers if c["own"])
+    current, (host, zone) = os.environ["DC_IP"], own.split(".", 1)
+    for peer in controllers:
+        if peer["own"] or not peer["reachable"]:
+            continue
+        answer = subprocess.run(["host", "-W", "3", "-t", "A", own, peer["address"]], capture_output=True, text=True).stdout
+        known = re.findall(r"has address (\S+)", answer)
+        if known and current not in known:
+            result = subprocess.run(["samba-tool", "dns", "update", peer["name"], zone, host, "A", known[0], current,
+                                     "-P", "--use-kerberos=required"], capture_output=True, text=True)
+            log(f"address on {peer['name']} changed from {known[0]} to {current}" if result.returncode == 0
+                else f"address on {peer['name']} could not be changed: {(result.stderr or result.stdout).strip()[:300]}")
+
+
+def write_status(domain, sysvol):
+    replication = domain.replication()
+    controllers = []
+    for item in domain.controllers:
+        try:
+            address = socket.gethostbyname(item["name"])
+        except OSError:
+            address = None
+        reachable = item["own"]
+        if address and not reachable:
+            try:
+                socket.create_connection((address, 389), timeout=3).close()
+                reachable = True
+            except OSError:
+                pass
+        controllers.append({"name": item["name"], "main": item["main"], "own": item["own"], "address": address,
+                            "reachable": reachable, **replication.get(item["guid"], {"last_success": 0, "failures": 0})})
+    temp = STATUS.with_suffix(".new")
+    temp.write_text(json.dumps({"controllers": controllers, "sysvol": sysvol}))
+    temp.chmod(0o644)
+    temp.replace(STATUS)
+    return controllers
+
+
+def main():
+    if "--share" in sys.argv:
+        return set_share(Domain(), reload=False)
+    if "--once" in sys.argv:
+        domain = Domain()
+        if domain.is_main:
+            sys.exit("This is the main DC, there is nothing to copy.")
+        try:
+            return Copy(domain).run()
+        except (SyncError, NTSTATUSError, OSError) as exc:
+            sys.exit(f"ERROR: {exc}")
+
+    sysvol = {"last_success": 0, "error": None}
+    time.sleep(10)  # let Samba start first
+    while True:
+        try:
+            domain = Domain()
+            set_share(domain, reload=True)
+            error = None
+            if domain.main is None:
+                error = "no DC holds the role of the main DC"
+            elif not domain.is_main:
+                try:
+                    Copy(domain).run()
+                    sysvol["last_success"] = int(time.time())
+                except (SyncError, NTSTATUSError, OSError) as exc:
+                    error = str(exc)
+            if error != sysvol["error"]:
+                log(f"group policies: {f'FAILED: {error}' if error else 'ok again'}")
+                sysvol["error"] = error
+            announce_address(domain, write_status(domain, sysvol))
+        except (ldb.LdbError, NTSTATUSError, OSError, RuntimeError) as exc:
+            log(f"FAILED: {exc}")
+        time.sleep(INTERVAL)
+
+
+main()

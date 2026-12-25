@@ -21,7 +21,8 @@ BASE = "DC=ad,DC=test,DC=lan"
 
 
 class Web:
-    def __init__(self, user="Administrator", password=PASSWORD, language="en"):
+    def __init__(self, user="Administrator", password=PASSWORD, language="en", url=URL):
+        self.url = url
         self.s = requests.Session()
         self.s.verify = False
         self.s.trust_env = False
@@ -29,13 +30,13 @@ class Web:
         self.answer = self.post("/login", username=user, password=password)
 
     def get(self, path):
-        r = self.s.get(URL + path)
+        r = self.s.get(self.url + path)
         r.text_ = html.unescape(r.text)
         return r
 
     def post(self, path, **data):
-        token = re.search(r'name="csrf_token" value="([^"]+)"', self.s.get(URL + path).text).group(1)
-        r = self.s.post(URL + path, data={"csrf_token": token, **data}, headers={"Referer": URL + path})
+        token = re.search(r'name="csrf_token" value="([^"]+)"', self.s.get(self.url + path).text).group(1)
+        r = self.s.post(self.url + path, data={"csrf_token": token, **data}, headers={"Referer": self.url + path})
         r.text_ = html.unescape(r.text)
         return r
 

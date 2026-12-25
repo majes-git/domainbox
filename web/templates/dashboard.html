@@ -7,11 +7,25 @@
   <a href="{{ url_for(endpoint) }}">{{ m.tile(icon) }}<span><strong>{{ n }}</strong><small>{{ label }}</small></span></a>
   {% endfor %}
 </div>
+{% if dcs|length > 1 %}
+<section class="panel"><h2>{{ _('Domain controllers') }}</h2>
+<ul class="list-group">{% for c in dcs %}<li class="list-group-item">
+  <span>{{ c.name }}{% if c.address %} <span class="text-body-secondary">{{ c.address }}</span>{% endif %}{% if c.main %} <span class="tag">{{ _('Main') }}</span>{% endif %}{% if c.own %} <span class="tag muted">{{ _('this one') }}</span>{% endif %}</span>
+  {% if c.state == 'unreachable' %}<span class="status warn">{{ _('Not reachable') }}</span>
+  {% elif c.state == 'failing' %}<span class="status warn">{{ _('Not in sync since %(time)s', time=c.last_success|when) }}</span>
+  {% elif c.state == 'pending' %}<span class="status">{{ _('Waiting for the first sync') }}</span>
+  {% elif c.state == 'ok' %}<span class="status ok">{{ _('In sync') }}</span>
+  {% elif c.policies and c.policies.failed %}<span class="status warn">{{ _('Group policies out of date') }}</span>
+  {% else %}<span class="status ok">{{ _('Running') }}</span>{% endif %}
+</li>{% endfor %}</ul>
+</section>
+{% endif %}
 <div class="split">
 <section class="panel main">
   <h2>{{ _('Add a Windows 11 PC') }}</h2>
   <ol class="steps">
-    <li>{{ _('On the PC, set %(ip)s as the only DNS server, or hand out this address through the DHCP server of your router.', ip=config.DC_IP) }}</li>
+    {% set addresses = dcs|map(attribute='address')|select|list %}
+    <li>{% if addresses|length > 1 %}{{ _('On the PC, set %(ips)s as the only DNS servers, or hand out these addresses through the DHCP server of your router.', ips=addresses|join(', ')) }}{% else %}{{ _('On the PC, set %(ip)s as the only DNS server, or hand out this address through the DHCP server of your router.', ip=config.DC_IP) }}{% endif %}</li>
     <li>{{ _('Settings → Accounts → Access work or school → Connect → “Join this device to a local Active Directory domain”.') }}</li>
     <li>{{ _('Enter %(realm)s as the domain, confirm with an admin account and restart.', realm=config.REALM) }}</li>
   </ol>
