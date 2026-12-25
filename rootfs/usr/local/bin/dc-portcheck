@@ -1,0 +1,38 @@
+#!/usr/bin/python3 -I
+"""Shared address mode: checks that DC_IP belongs to this machine and the ports of the DC are free."""
+import errno
+import os
+import socket
+import sys
+
+IP = os.environ["DC_IP"]
+SAMBA_TCP = (53, 88, 135, 139, 389, 445, 464, 636, 3268, 3269)
+SAMBA_UDP = (53, 88, 389, 464)
+CHECKS = [
+    ("tcp", IP, (*SAMBA_TCP, 443)),
+    ("udp", IP, (*SAMBA_UDP, 123, 137, 138)),
+    # Samba also listens on the loopback address
+    ("tcp", "127.0.0.1", SAMBA_TCP),
+    ("udp", "127.0.0.1", SAMBA_UDP),
+]
+
+busy = []
+for proto, ip, ports in CHECKS:
+    for port in ports:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM if proto == "tcp" else socket.SOCK_DGRAM) as s:
+            if proto == "tcp":
+                # Otherwise connections left over from before a restart would count as busy.
+                # Not for UDP, where the option would hide a conflict.
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind((ip, port))
+            except OSError as exc:
+                if exc.errno == errno.EADDRNOTAVAIL:
+                    sys.exit(f"ERROR: DC_IP {ip} is not an address of this machine. In shared address mode, "
+                             "enter the address of the Docker host.")
+                if exc.errno != errno.EADDRINUSE:
+                    raise
+                busy.append(f"{ip}:{port}/{proto}")
+if busy:
+    sys.exit(f"ERROR: Other programs on the Docker host already use ports of the domain controller: {', '.join(busy)}. "
+             "\"ss -tulpn\" on the host shows which ones. Stop them, or give the DC its own address.")

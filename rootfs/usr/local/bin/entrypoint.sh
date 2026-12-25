@@ -31,6 +31,17 @@ for ip in "$DC_IP" ${DNS_FORWARDER:-}; do
   [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "'$ip' is not an IPv4 address."
 done
 
+# --- Own address or address of the Docker host --------------------------------
+# On the host network, listen on DC_IP only. This also keeps the other addresses of the host
+# (docker0, IPv6) out of DNS.
+WEB_BIND=0.0.0.0
+NET_OPTIONS=()
+if [[ "${SHARED_IP:-}" == true ]]; then
+  WEB_BIND=$DC_IP
+  NET_OPTIONS=("interfaces = lo $DC_IP" "bind interfaces only = yes")
+  [[ "${1:-}" == restore ]] || DC_IP=$DC_IP dc-portcheck || exit 1
+fi
+
 mkdir -p "$CONF" "$STATE/private" "$STATE/sysvol" /etc/samba /run/samba /var/cache/samba /var/log/samba
 
 # --- Does the file system support what Samba needs? ---------------------------
@@ -58,6 +69,7 @@ write_smb_conf() {
 	ad dc functional level = 2016
 	${DNS_FORWARDER:+dns forwarder = $DNS_FORWARDER}
 	$ACL_OPTION
+$(printf '\t%s\n' "${NET_OPTIONS[@]}")
 	# The DC is not a print server
 	load printers = no
 	printcap name = /dev/null
@@ -87,7 +99,7 @@ if [[ "${1:-}" == restore ]]; then
   [[ -f "${2:-}" ]] || die "Backup file '${2:-}' not found."
   rm -rf "$STATE/.restore"
   if ! samba-tool domain backup restore --backup-file="$2" --targetdir="$STATE/.restore" \
-      --newservername="${HOST,,}" --host-ip="$DC_IP" > /tmp/restore.log 2>&1; then
+      --newservername="${HOST,,}" --host-ip="$DC_IP" "${NET_OPTIONS[@]/#/--option=}" > /tmp/restore.log 2>&1; then
     tail -n 15 /tmp/restore.log >&2
     rm -rf "$STATE/.restore"
     die "Restore failed. DC_HOSTNAME must be a new name that has never been a DC in this domain (e.g. dc2)."
@@ -115,7 +127,7 @@ if [[ ! -e $STATE/private/sam.ldb ]]; then
       --server-role=dc --use-rfc2307 --dns-backend=SAMBA_INTERNAL \
       --realm="$REALM_UC" --domain="$DOMAIN_UC" --host-name="${HOST,,}" --host-ip="$DC_IP" \
       --adminpass="$ADMIN_PASSWORD" --function-level=2016 \
-      --option="ad dc functional level = 2016" --option="$ACL_OPTION" \
+      --option="ad dc functional level = 2016" --option="$ACL_OPTION" "${NET_OPTIONS[@]/#/--option=}" \
       > /tmp/provision.log 2>&1; then
     tail -n 30 /tmp/provision.log >&2
     # Remove the half-created database so that the next start begins cleanly
@@ -148,6 +160,7 @@ chown chrony:chrony /run/chrony; chown root:chrony "$STATE/ntp_signd"; chmod 750
   echo "ntpsigndsocket $STATE/ntp_signd"
   echo "local stratum 8"
   echo "cmdport 0"
+  [[ "${SHARED_IP:-}" != true ]] || echo "bindaddress $DC_IP"
   for net in ${NTP_ALLOW:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}; do echo "allow $net"; done
 } > /etc/chrony/chrony.conf
 
@@ -169,6 +182,6 @@ chmod 755 "$STATE"; chmod 700 "$STATE/private"
 mkdir -p /backup; chmod 700 /backup
 unset ADMIN_PASSWORD
 [[ "${WEB_MGMT:-}" == true ]] || WEB_MGMT=false
-export WEB_MGMT REALM=$REALM_LC DC_FQDN=$FQDN WEB_ADMIN_GROUP=${WEB_ADMIN_GROUP:-Domain Admins}
+export WEB_MGMT WEB_BIND DC_IP REALM=$REALM_LC DC_FQDN=$FQDN WEB_ADMIN_GROUP=${WEB_ADMIN_GROUP:-Domain Admins}
 log "Starting: https://$DC_IP/ (web interface), DC $FQDN"
 exec supervisord -n -c /etc/supervisord.conf
