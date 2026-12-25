@@ -238,6 +238,77 @@ def test_gpo(web, ou):
     assert dc("ls", f"/var/lib/samba/sysvol/ad.test.lan/Policies/{gid}")[0] != 0
 
 
+def sam(code, *args):
+    """Runs Python code with direct access to the database of the DC."""
+    setup = "import sys, ldb; from samba.samdb import SamDB; from samba.param import LoadParm; from samba.auth import system_session; " \
+            "lp = LoadParm(); lp.load('/etc/samba/smb.conf'); sam = SamDB(lp.samdb_url(), session_info=system_session(), lp=lp); "
+    status, out = dc("python3", "-c", setup + code, *args)
+    assert status == 0, out
+    return out
+
+
+def user_attribute(account, name):
+    found = re.search(rf"^{name}: (.*)$", dc("samba-tool", "user", "show", account, f"--attributes={name}")[1], re.M)
+    return found and found.group(1)
+
+
+def test_roaming_profile_path(web):
+    form = dict(action="save", givenName="Ro", sn="Aming")
+    page = "/users/" + guid(web.ok("/users/new", account="roam", password="Test-Passwort1", password2="Test-Passwort1", parent=f"CN=Users,{BASE}"))
+    web.ok(page, **form, profilePath="\\\\nas\\profiles$\\%UserName%\\")
+    assert user_attribute("roam", "profilePath") == r"\\nas\profiles$\roam"
+    assert r"\\nas\profiles$\roam" in web.get(page).text_
+    for bad in (r"C:\profiles\roam", r"\\nas", r"\\nas\profiles$\%userdomain%", "//nas/profiles/roam"):
+        web.fails(page, "enter a network path", **form, profilePath=bad)
+    web.fails(page, "such as .V6", **form, profilePath=r"\\nas\profiles$\roam.V6")
+    # Paths set with other tools must not block other changes
+    sam("m = ldb.Message(ldb.Dn(sam, sys.argv[1])); m['p'] = ldb.MessageElement(sys.argv[2], ldb.FLAG_MOD_REPLACE, 'profilePath'); sam.modify(m)",
+        f"CN=roam,CN=Users,{BASE}", r"%LOGONSERVER%\p")
+    web.ok(page, **form, title="Boss", profilePath=r"%LOGONSERVER%\p")
+    web.ok(page, **form, profilePath="")
+    assert user_attribute("roam", "profilePath") is None
+    web.ok(page, action="delete")
+
+
+def extensions(gid):
+    return sam("print(sam.search(sys.argv[1], ldb.SCOPE_BASE, attrs=['gPCUserExtensionNames'])[0].get('gPCUserExtensionNames', ''))",
+               f"CN={gid},CN=Policies,CN=System,{BASE}")
+
+
+def test_folder_redirection(web):
+    page = "/gpos/" + guid(web.ok("/gpos", name="Ordner"))
+    gid = requests.utils.unquote(page.rsplit("/", 1)[1])
+    path, form = "User/Documents & Settings/fdeploy1.ini", dict(action="redirection", side="user")
+    assert "Folder redirection" in web.get(page + "?side=user").text and "Folder redirection" not in web.get(page).text
+    web.fails(page, "enter the share", **form, folders=["Desktop"])
+    web.fails(page, "enter a network path", **form, root="D:\\users", folders=["Desktop"])
+    web.ok(page, **form, root=r"\\nas\Büro$" + "\\", folders=["Documents", "Desktop"], restore="1")
+    text = sysvol(gid, path).decode("utf-16")
+    assert "[{FDD39AD0-238F-46AF-ADB4-6C85480369C7}_s-1-1-0]\r\nFlags=1231\r\nFullPath=\\\\nas\\Büro$\\%USERNAME%\\Documents\r\n" in text
+    assert "[{25537BA6-77A8-11D2-9B6C-0000F8080861}{88E729D6-BDC1-11D1-BD2A-00C04FB9603F}]" in extensions(gid)
+    assert b"Version=65536" in sysvol(gid, "GPT.INI")  # user part only
+    shown = web.get(page + "?side=user").text_
+    assert r'value="\\nas\Büro$"' in shown and 'value="Documents" checked' in shown and 'value="Music" checked' not in shown
+    # Samba's own parser reads the file
+    code, out = dc("samba-tool", "gpo", "backup", gid, "--tmpdir=/tmp", "-U", f"Administrator%{PASSWORD}")
+    assert code == 0 and "1231" in dc("sh", "-c", f"cat '/tmp/policy/{gid}/{path}.xml'; rm -r /tmp/policy")[1], out
+
+    # Other settings of the policy are independent
+    web.ok(page, action="settings", side="user", on_no_regedit="1")
+    web.ok(page, **form, root=r"\\nas\Büro$")
+    assert "25537BA6" not in extensions(gid) and "35378EAC" in extensions(gid)
+    assert "FullPath" not in sysvol(gid, path).decode("utf-16")
+
+    # Made in Windows for a single group: shown as such and never overwritten
+    foreign = sysvol(gid, path).decode("utf-16") + "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}=s-1-5-32-544;\r\n"
+    file = f"/var/lib/samba/sysvol/ad.test.lan/Policies/{gid}/{path}"
+    dc("sh", "-c", f"cat > '{file}'", stdin=foreign.encode("utf-16"))
+    assert "set up in Windows" in web.get(page + "?side=user").text
+    web.fails(page, "set up in Windows", **form, root=r"\\nas\users$", folders=["Desktop"])
+    assert sysvol(gid, path).decode("utf-16") == foreign
+    web.ok(page, action="delete")
+
+
 def test_default_policy_is_protected(web):
     web.fails("/gpos/{31B2F340-016D-11D2-945F-00C04FB984F9}", "default policies", action="delete")
 

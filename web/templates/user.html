@@ -20,6 +20,7 @@
     {{ m.field('displayName', _('Display name'), u.fields.displayName) }}{{ m.field('mail', _('Email'), u.fields.mail, 'email') }}
     {{ m.field('telephoneNumber', _('Phone'), u.fields.telephoneNumber) }}{{ m.field('department', _('Department'), u.fields.department) }}
     {{ m.field('title', _('Job title'), u.fields.title) }}{{ m.field('description', _('Description'), u.fields.description) }}
+    {{ m.field('profilePath', _('Profile path (roaming profile)'), u.fields.profilePath, col='col-12', help=_('Stores the Windows profile on a file server, for example %(example)s. Leave empty for a profile on the PC only.', example='\\\\nas\\profiles$\\%username%')) }}
     <div class="col-12">{{ m.check('never_expires', _('Password never expires'), u.never_expires) }}</div>
     <div class="col-12"><button class="btn btn-primary">{{ _('Save') }}</button></div>
   </form></section>

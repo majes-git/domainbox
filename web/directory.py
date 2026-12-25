@@ -17,6 +17,7 @@ UAC_DISABLED = 0x2
 UAC_NEVER_EXPIRES = 0x10000
 UAC_DC = 0x2000 | 0x4000000  # writable or read-only domain controller
 NAME = re.compile(r"[^\"/\\\[\]:;|=,+*?<>@#\x00-\x1f]+")
+UNC = re.compile(r"\\\\[A-Za-z0-9._-]+(\\[^\\/:*?\"<>|%\x00-\x1f]+)+")  # \\server\share\folder
 TICKS = 10_000_000  # AD counts in units of 100 nanoseconds
 
 GROUP_TYPES = {
@@ -70,6 +71,14 @@ def check_name(value, limit):
     value = (value or "").strip()
     if not NAME.fullmatch(value) or len(value) > limit or value.endswith("."):
         raise DirectoryError(_("The name is missing or contains invalid characters (at most %(limit)s characters).", limit=limit))
+    return value
+
+
+def check_unc(value):
+    """A path on a file server without a trailing backslash. An empty value stays empty."""
+    value = (value or "").strip().rstrip("\\")
+    if value and (len(value) > 200 or not UNC.fullmatch(value)):
+        raise DirectoryError(_("Please enter a network path such as %(example)s.", example=r"\\nas\share"))
     return value
 
 
@@ -201,7 +210,7 @@ class Directory:
 
     # --- Users ----------------------------------------------------------------
     USER_FILTER = "(&(objectCategory=person)(objectClass=user))"
-    USER_FIELDS = ("givenName", "sn", "displayName", "mail", "telephoneNumber", "department", "title", "description")
+    USER_FIELDS = ("givenName", "sn", "displayName", "mail", "telephoneNumber", "department", "title", "description", "profilePath")
 
     def users(self, query=""):
         term = ldb.binary_encode(query)
@@ -254,12 +263,22 @@ class Directory:
     def update_user(self, msg, form):
         changes = {f: form.get(f, "").strip() for f in self.USER_FIELDS
                    if form.get(f, "").strip() != text(msg, f)}
+        if "profilePath" in changes:
+            changes["profilePath"] = self._profile_path(changes["profilePath"], text(msg, "sAMAccountName"))
         uac = number(msg, "userAccountControl")
         wanted = uac | UAC_NEVER_EXPIRES if form.get("never_expires") else uac & ~UAC_NEVER_EXPIRES
         if wanted != uac:
             changes["userAccountControl"] = wanted
         if changes:
             self.modify(msg.dn, changes)
+
+    @staticmethod
+    def _profile_path(value, account):
+        # Like the Windows console, which also stores the name instead of the variable
+        path = check_unc(re.sub("%username%", lambda _match: account, value, flags=re.IGNORECASE))
+        if re.search(r"\.V\d$", path, re.IGNORECASE):
+            raise DirectoryError(_("Leave out the ending such as .V6 in the profile path. Windows adds it by itself."))
+        return path
 
     def set_password(self, msg, password, must_change):
         name = ldb.binary_encode(text(msg, "sAMAccountName"))

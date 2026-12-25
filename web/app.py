@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import ldb
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
-from flask_babel import Babel, format_date, format_datetime, get_locale, gettext as _
+from flask_babel import Babel, format_date, format_datetime, get_locale, gettext as _, lazy_gettext as _l
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from samba import NTSTATUSError
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -19,10 +19,13 @@ import printers as printing
 from directory import GROUP_TYPES, DirectoryError, explain
 from dnszone import DEFAULT_NUMBERS, DEFAULT_TTL, NUMBERS, DnsZone
 from gpo import REG_TYPES, GroupPolicies
+from redirection import FOLDERS
 
 log = logging.getLogger("audit")
 SAMBA_ERRORS = (DirectoryError, ldb.LdbError, NTSTATUSError, RuntimeError)
 LANGUAGES = {"en": "English", "de": "Deutsch"}
+# As Windows shows them. The directories in the share always have the English names.
+FOLDER_NAMES = dict(zip(FOLDERS, (_l("Desktop"), _l("Documents"), _l("Pictures"), _l("Music"), _l("Videos"), _l("Downloads")), strict=True))
 LANGUAGE_COOKIE = "__Host-domainbox-lang"
 
 
@@ -390,15 +393,19 @@ def create_app(behind_proxy=False):
         if side not in ("machine", "user"):
             abort(404)
         if request.method == "GET":
-            rows, extra = policies.files(item).settings(side)
+            files = policies.files(item)
+            rows, extra = files.settings(side)
             categories = {}
             for policy, value in rows:
                 categories.setdefault(str(policy.category), []).append((policy, value))
             return render_template("gpo.html", x=item, side=side, categories=categories, extra=extra,
-                                   targets=policies.targets(), types=REG_TYPES, printer_gpo=printing.GPO_NAME)
+                                   targets=policies.targets(), types=REG_TYPES, printer_gpo=printing.GPO_NAME,
+                                   redirection=files.redirection() if side == "user" else None, folders=FOLDER_NAMES)
         name, form, action = item["name"], request.form, request.form.get("action")
         if action == "settings":
             attempt(N_("Settings of “%(name)s” saved."), name, policies.files(item).save_settings, side, form)
+        elif action == "redirection":
+            attempt(N_("Folder redirection of “%(name)s” saved."), name, policies.files(item).save_redirection, form, form.getlist("folders"))
         elif action == "value":
             attempt(N_("Registry value set in “%(name)s”."), name, policies.files(item).set_value, side, form)
         elif action == "remove-value":

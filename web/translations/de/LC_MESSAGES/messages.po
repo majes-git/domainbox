@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DomainBox 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-25 21:05+0000\n"
+"POT-Creation-Date: 2026-12-25 23:02+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: \n"
 "Language: de\n"
@@ -13,6 +13,24 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
+
+msgid "Desktop"
+msgstr "Desktop"
+
+msgid "Documents"
+msgstr "Dokumente"
+
+msgid "Pictures"
+msgstr "Bilder"
+
+msgid "Music"
+msgstr "Musik"
+
+msgid "Videos"
+msgstr "Videos"
+
+msgid "Downloads"
+msgstr "Downloads"
 
 msgid "The page was open for too long. Please try again."
 msgstr "Die Seite war zu lange offen. Bitte noch einmal versuchen."
@@ -148,6 +166,10 @@ msgstr "Richtlinie „%(name)s“ angelegt."
 #, python-format
 msgid "Settings of “%(name)s” saved."
 msgstr "Einstellungen von „%(name)s“ gespeichert."
+
+#, python-format
+msgid "Folder redirection of “%(name)s” saved."
+msgstr "Ordnerumleitung von „%(name)s“ gespeichert."
 
 #, python-format
 msgid "Registry value set in “%(name)s”."
@@ -366,6 +388,10 @@ msgstr "Der Server hat die Änderung abgelehnt: %(reason)s"
 msgid "The name is missing or contains invalid characters (at most %(limit)s characters)."
 msgstr "Der Name fehlt oder enthält unzulässige Zeichen (höchstens %(limit)s Zeichen)."
 
+#, python-format
+msgid "Please enter a network path such as %(example)s."
+msgstr "Bitte einen Netzwerkpfad wie %(example)s angeben."
+
 msgid "Entire domain"
 msgstr "Gesamte Domäne"
 
@@ -386,6 +412,9 @@ msgstr "Dieses Systemkonto wird hier nicht verwaltet."
 
 msgid "The logon name must not contain spaces."
 msgstr "Der Anmeldename darf keine Leerzeichen enthalten."
+
+msgid "Leave out the ending such as .V6 in the profile path. Windows adds it by itself."
+msgstr "Bitte die Endung wie .V6 im Profilpfad weglassen. Windows hängt sie selbst an."
 
 #, python-format
 msgid "“%(name)s” was not found."
@@ -509,6 +538,12 @@ msgstr "Bitte Schlüssel, Wertname und Typ angeben."
 
 msgid "REG_DWORD needs a number from 0 to 4294967295."
 msgstr "REG_DWORD braucht eine Zahl von 0 bis 4294967295."
+
+msgid "This folder redirection was set up in Windows and can only be changed there."
+msgstr "Diese Ordnerumleitung wurde unter Windows eingerichtet und lässt sich nur dort ändern."
+
+msgid "Please enter the share for the folders."
+msgstr "Bitte die Freigabe für die Ordner angeben."
 
 msgid "This printer no longer exists."
 msgstr "Diesen Drucker gibt es nicht mehr."
@@ -640,9 +675,6 @@ msgstr "Eigene Gruppen"
 msgid "Policies"
 msgstr "Richtlinien"
 
-msgid "Add a Windows 11 PC"
-msgstr "Windows-11-PC aufnehmen"
-
 msgid "Domain controllers"
 msgstr "Domänencontroller"
 
@@ -670,6 +702,9 @@ msgstr "Gruppenrichtlinien veraltet"
 
 msgid "Running"
 msgstr "In Betrieb"
+
+msgid "Add a Windows 11 PC"
+msgstr "Windows-11-PC aufnehmen"
 
 #, python-format
 msgid "On the PC, set %(ips)s as the only DNS servers, or hand out these addresses through the DHCP server of your router."
@@ -883,6 +918,25 @@ msgstr "Benutzer"
 
 msgid "Save settings"
 msgstr "Einstellungen speichern"
+
+msgid "Folder redirection"
+msgstr "Ordnerumleitung"
+
+msgid "Keeps these folders on a file server instead of the PC. Existing files are moved there. Takes effect at the second sign-in."
+msgstr "Speichert diese Ordner auf einem Dateiserver statt auf dem PC. Vorhandene Dateien werden dorthin verschoben. Wirkt ab der zweiten Anmeldung."
+
+msgid "Share"
+msgstr "Freigabe"
+
+#, python-format
+msgid "For example %(example)s. Windows creates a folder for each user there."
+msgstr "Zum Beispiel %(example)s. Windows legt dort für jeden Benutzer einen Ordner an."
+
+msgid "When the redirection ends, copy the files back to the PC (otherwise the folders stay on the file server)"
+msgstr "Wenn die Umleitung endet, die Dateien auf den PC zurückkopieren (sonst bleiben die Ordner auf dem Dateiserver)"
+
+msgid "Save folder redirection"
+msgstr "Ordnerumleitung speichern"
 
 msgid "More registry values"
 msgstr "Weitere Registry-Werte"
@@ -1121,6 +1175,13 @@ msgstr "Abteilung"
 
 msgid "Job title"
 msgstr "Position"
+
+msgid "Profile path (roaming profile)"
+msgstr "Profilpfad (servergespeichertes Profil)"
+
+#, python-format
+msgid "Stores the Windows profile on a file server, for example %(example)s. Leave empty for a profile on the PC only."
+msgstr "Speichert das Windows-Profil auf einem Dateiserver, zum Beispiel %(example)s. Leer lassen, wenn das Profil nur auf dem PC liegen soll."
 
 msgid "Password never expires"
 msgstr "Passwort läuft nie ab"
