@@ -52,7 +52,14 @@ docker compose exec dc samba-tool user setpassword Administrator
 Like any other password, the one of `Administrator` expires after 42 days. You can change that under
 "Password policy", or for a single user with "Password never expires".
 
-**`DC_IP` cannot be reached from the NAS itself.** This is how macvlan works and does not affect the PCs.
+**`DC_IP` must not be the address of the NAS itself.** The domain controller has its own address in the LAN. If both
+are the same, `https://<DC_IP>/` ends at the NAS and is refused.
+
+**`DC_IP` cannot be reached from the NAS itself.** This is how macvlan works and does not affect the PCs. Test from
+another device. To open the web interface at the address of the NAS as well, see the next section and set `MGMT_IP`
+to that address. This also works with a single network interface.
+
+To change `DC_IP` later, edit `.env`, run `docker compose up -d` and enter the new address as DNS server on the PCs.
 
 ### Web interface on a second network interface
 
