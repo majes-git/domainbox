@@ -308,6 +308,11 @@ def test_every_page_renders_in_german():
         assert r.status_code == 200 and title in r.text_, path
 
 
+def test_large_form_is_accepted(web):
+    """nginx in the mgmt service buffers this in a file, which needs a writable directory."""
+    web.fails("/users/new", "do not match", account="x", password="a", password2="b", description="x" * 200_000)
+
+
 def test_login_is_throttled():
     """Runs last, because it locks out the address of the test machine."""
     for _ in range(5):

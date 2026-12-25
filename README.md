@@ -38,7 +38,7 @@ docker compose logs -f          # until "Starting: https://..." appears
 `REALM`, `DOMAIN` and `DC_HOSTNAME` are permanent, so choose them carefully. For `REALM`, a subdomain of a domain
 you own works best, for example `ad.example.com`. `.local` conflicts with mDNS.
 
-Then delete `ADMIN_PASSWORD` from `.env`, open `https://<DC_IP>/` and sign in as `Administrator`. The browser
+Then delete `ADMIN_PASSWORD` from `.env`, open `https://<DC_IP>/` and sign in as `Administrator` (not `admin`). The browser
 warns about the self-signed certificate. To use your own, store it as `data/samba/web/tls.crt` and `tls.key` and
 run `docker compose restart`.
 

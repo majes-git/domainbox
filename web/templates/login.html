@@ -17,7 +17,8 @@
   {% include "flashes.html" %}
   <form method="post" class="d-grid gap-3">{{ m.csrf() }}
     <div><label class="form-label" for="username">{{ _('User name') }}</label>
-      <input class="form-control" id="username" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" required autofocus></div>
+      <input class="form-control" id="username" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" required autofocus>
+      <div class="form-text">{{ _('The first account is named “Administrator”.') }}</div></div>
     <div><label class="form-label" for="password">{{ _('Password') }}</label>
       <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required></div>
     <button class="btn btn-primary">{{ _('Sign in') }}</button>

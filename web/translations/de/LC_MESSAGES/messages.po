@@ -943,3 +943,5 @@ msgstr "Benutzer suchen"
 msgid "No user found."
 msgstr "Kein Benutzer gefunden."
 
+msgid "The first account is named “Administrator”."
+msgstr "Das erste Konto heißt „Administrator“."
