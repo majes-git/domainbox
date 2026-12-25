@@ -14,6 +14,7 @@ from samba import NTSTATUSError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import auth
+import controllers
 import printers as printing
 from directory import GROUP_TYPES, DirectoryError, explain
 from dnszone import DEFAULT_NUMBERS, DEFAULT_TTL, NUMBERS, DnsZone
@@ -168,7 +169,17 @@ def create_app(behind_proxy=False):
         return render_template("dashboard.html", users=users, clients=[c for c in computers if not c["is_dc"]],
                                locked=[u for u in users if u["locked"]],
                                groups=[x for x in g.d.groups() if not x["critical"]],
-                               gpos=GroupPolicies(g.d).all(), policy=g.d.password_policy())
+                               gpos=GroupPolicies(g.d).all(), dcs=controllers.overview(), policy=g.d.password_policy())
+
+    def group_policies():
+        """Group policies of the main DC. If it is down, this DC shows its own copy, but cannot change it."""
+        directory = controllers.policy_directory(g.d)
+        if directory:
+            return GroupPolicies(directory)
+        g.main_dc_offline = True
+        if request.method == "POST":  # the notice in base.html explains why nothing was saved
+            abort(redirect(request.url))
+        return GroupPolicies(g.d)
 
     # --- Users -------------------------------------------------------------------
     @app.get("/users")
@@ -364,7 +375,7 @@ def create_app(behind_proxy=False):
     # --- Group policies ----------------------------------------------------------
     @app.route("/gpos", methods=["GET", "POST"])
     def gpos():
-        policies = GroupPolicies(g.d)
+        policies = group_policies()
         if request.method == "POST":
             gid = attempt(N_("Policy “%(name)s” created."), request.form.get("name", ""), policies.create, request.form.get("name", ""))
             if gid:
@@ -373,7 +384,7 @@ def create_app(behind_proxy=False):
 
     @app.route("/gpos/<gid>", methods=["GET", "POST"])
     def gpo(gid):
-        policies = GroupPolicies(g.d)
+        policies = group_policies()
         item = policies.get(gid)
         side = request.values.get("side", "machine")
         if side not in ("machine", "user"):
@@ -410,13 +421,13 @@ def create_app(behind_proxy=False):
     # --- Printers ----------------------------------------------------------------
     @app.get("/printers")
     def printers():
-        store = printing.Printers(GroupPolicies(g.d))
+        store = printing.Printers(group_policies())
         return render_template("printers.html", items=store.all(), gpo=store.gpo, short=g.d.short)
 
     @app.route("/printers/new", methods=["GET", "POST"], defaults={"pid": None})
     @app.route("/printers/<pid>", methods=["GET", "POST"])
     def printer(pid):
-        store = printing.Printers(GroupPolicies(g.d))
+        store = printing.Printers(group_policies())
         current = store.get(pid) if pid else {"type": "ipp", "targets": []}
         if request.method == "POST":
             if pid and request.form.get("action") == "delete":

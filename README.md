@@ -6,6 +6,7 @@ An Active Directory domain for Windows 11 PCs in a single Docker container, desi
 - **Domain controller:** Samba 4.23 with DNS, Kerberos, LDAP, SYSVOL and signed time, functional level 2016
 - **Web interface:** users, groups, computers, DNS records, organizational units, printers, group policies, password policy.
   Available in English and German. It follows the browser language and can be switched in the top right corner.
+- **Second domain controller** (optional) on another device, so that sign-in keeps working if one fails
 - **Daily backup** at 02:30 to `data/backup`
 
 | Overview | Group policy |
@@ -61,7 +62,8 @@ If both are the same, `https://<DC_IP>/` ends at the NAS and is refused.
 another device. To open the web interface at the address of the NAS as well, see the next section and set `MGMT_IP`
 to that address. This also works with a single network interface.
 
-To change `DC_IP` later, edit `.env`, run `docker compose up -d` and enter the new address as DNS server on the PCs.
+To change `DC_IP` later, edit `.env`, run `docker compose up -d` and enter the new address as DNS server on the PCs. A
+second domain controller learns the new address by itself within a few minutes, as long as it is running.
 
 ### Sharing the address of the Docker host
 
@@ -103,9 +105,65 @@ After `docker compose up -d` it is available at `https://<MGMT_IP>:8443/`, and s
 the web interface is published there. The domain controller stays on the LAN, because a second address in DNS
 would make PCs contact the wrong one. If the NAS has a firewall, allow the port there.
 
+## Second domain controller
+
+A second DomainBox on another device keeps the domain running if the first one fails. Both hold the same users, groups,
+computers, DNS records and group policies, and PCs can sign in at either one. It does not replace the backup: if you
+delete a user by mistake, the user disappears from both.
+
+Use a separate device. Both address modes work and can be mixed, for example a small server in shared address mode and
+a NAS with its own container address. The clocks of both devices must be right, so turn on time synchronization.
+
+1. Update the existing DC (see [Updates](#updates)) and run a backup there: `docker compose exec dc dc-backup`
+2. Install DomainBox on the second device as described above, but with these values in `.env`:
+
+   ```sh
+   REALM=ad.example.com        # same as on the first DC
+   DOMAIN=EXAMPLE              # same as on the first DC
+   DC_HOSTNAME=dc2             # new name
+   DC_IP=192.168.1.11          # new address
+   JOIN_DC=192.168.1.10        # address of the first DC
+   ADMIN_PASSWORD='...'        # current password of Administrator in the domain
+   ```
+
+   **Do not forget `JOIN_DC`.** Without it, the container creates a separate new domain with the same name.
+3. After `docker compose up -d --build`, wait for "Joined the domain" in `docker compose logs -f`, then delete
+   `ADMIN_PASSWORD` from `.env`. `JOIN_DC` has no effect any more and can stay.
+4. Enter both addresses as DNS servers in the DHCP server of the router, or on the PCs. Without this, the PCs do not
+   find the second DC when the first one is down.
+
+It can take 10 to 15 minutes until the first DC has fetched changes from the second one for the first time. After that,
+changes arrive within seconds. The overview page of the web interface shows whether both are in sync.
+
+**Main DC:** Samba does not replicate the files of the group policies. The first DC is therefore the main DC for them, and
+the other one copies them once a minute. The web interface on the second DC edits group policies and printers directly
+on the main DC. While that one is down, they are read-only. Everything else can be changed on either DC. The shares
+`sysvol` and `netlogon` only accept files on the main DC.
+
+### If one of them fails
+
+If it comes back, you do not have to do anything. If it is lost for good, remove it from the domain on the remaining DC.
+In this example `dc1` is lost and `dc2` remains:
+
+```sh
+docker compose exec dc samba-tool fsmo seize --role=all --force       # only if the main DC was lost
+docker compose exec dc samba-tool domain demote --remove-other-dead-server=DC1
+```
+
+`dc2` is now the main DC. **Never start the lost DC with its old data again.** To get back to two, set up a new one with an
+empty `data` directory and `JOIN_DC` set to the remaining DC. It may use the old address, but give it a new name such as
+`dc3`. With the old name, the remaining DC has to be restarted before it accepts the new one.
+
+To make the second DC the main one while both are running, for example before replacing the first device, run this on
+the second DC, at least two minutes after the last change to a group policy:
+`docker compose exec dc samba-tool fsmo transfer --role=all -U Administrator`
+
+To remove the second DC while both are running, run `docker compose exec dc samba-tool domain demote -U Administrator`
+on it and then `docker compose down`.
+
 ## Adding a Windows 11 PC
 
-1. The PC must use `DC_IP` as its **only** DNS server, otherwise it cannot find the domain. The easiest way is to
+1. The PC must use `DC_IP` as its **only** DNS server (or the addresses of both DCs, if you have two), otherwise it cannot find the domain. The easiest way is to
    set it in the DHCP server of your router. The DC forwards all other names to `DNS_FORWARDER`. If the router
    also hands out IPv6 DNS servers, turn that off. Otherwise Windows may ask the router instead of the DC and report
    that the domain could not be found. To check, turn off IPv6 on the network adapter of the PC and try again.
@@ -156,6 +214,10 @@ docker compose exec dc dc-backup      # back up now
 
 Backups contain all password hashes of the domain. Keep them protected, and store a copy outside the NAS.
 
+If a [second domain controller](#second-domain-controller) is still running, do not restore a backup. Set up the failed one
+again instead, it gets everything from the other. A backup brings back the domain with a single DC, so restore it only
+if all DCs are lost or the domain itself is damaged, and with all other DCs switched off for good.
+
 To restore:
 
 ```sh
@@ -194,7 +256,8 @@ internet.
 
 ## Limitations
 
-- There is a single DC. If the NAS is down, users can only sign in with cached credentials.
+- With a single DC, users can only sign in with cached credentials while the NAS is down. A
+  [second domain controller](#second-domain-controller) avoids this.
 - The DC is not a file or print server. The NAS and the printers themselves take care of that.
 - Custom `smb.conf` settings belong in `data/samba/etc/custom.conf`.
 
@@ -203,13 +266,15 @@ internet.
 | Path | Content |
 | --- | --- |
 | `compose.shared-ip.yaml` | Shared address mode |
-| `rootfs/usr/local/bin/entrypoint.sh` | First-start provisioning, restore |
-| `rootfs/etc/supervisord.conf` | Services: Samba, chrony, web interface, backup |
+| `rootfs/usr/local/bin/entrypoint.sh` | First-start provisioning, joining a domain, restore |
+| `rootfs/usr/local/bin/dc-sync` | Several DCs: copies SYSVOL, state for the overview |
+| `rootfs/etc/supervisord.conf` | Services: Samba, chrony, web interface, backup, sync |
 | `web/app.py` | Pages of the web interface |
 | `web/directory.py`, `web/gpo.py`, `web/printers.py`, `web/dnszone.py` | AD, group policies, printers, DNS |
+| `web/controllers.py` | Several DCs: state, access to the main DC |
 | `web/catalog.py` | Windows settings on offer, extend here |
 | `web/translations/` | Translations |
-| `tests/` | Tests, see the top of `test_web.py` for the integration tests |
+| `tests/` | Tests, see the top of `test_web.py` and `test_two_dcs.py` for the integration tests |
 
 Texts in the code are English. After changing them, update the German translation (needs `pip install Babel Jinja2`)
 and fill in the new entries in `web/translations/de/LC_MESSAGES/messages.po`:
