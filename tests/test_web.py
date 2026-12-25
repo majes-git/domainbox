@@ -3,6 +3,7 @@
 DC_URL=https://172.30.0.10 DC_CONTAINER=dc1 DC_PASSWORD=... pytest tests
 Only run against a test domain: the tests create and delete objects.
 """
+import hashlib
 import html
 import json
 import os
@@ -89,7 +90,7 @@ def ou(web):
 
 
 def test_requires_login():
-    for path in ("/", "/users", "/gpos", "/printers", "/password-policy"):
+    for path in ("/", "/users", "/gpos", "/printers", "/dns", "/password-policy"):
         r = requests.get(URL + path, verify=False, allow_redirects=False)
         assert r.status_code == 302 and r.headers["Location"].endswith("/login")
 
@@ -259,6 +260,100 @@ def test_printers(web, ou):
     web.ok(f"/gpos/{gid}", action="delete")
 
 
+def dig(name, kind):
+    return dc("dig", "+short", "@127.0.0.1", f"{name}.ad.test.lan" if name else "ad.test.lan", kind)[1].split("\n")[:-1]
+
+
+def dns_page(web, name, kind):
+    rows = re.findall(r'/dns/([0-9a-f]{32})">([^<]+)</a>.*?<span class="tag muted">(\w+)</span>', web.get("/dns").text, re.S)
+    return next(f"/dns/{rid}" for rid, fqdn, found in rows if fqdn == f"{name}.ad.test.lan" and found == kind)
+
+
+def test_dns_records(web):
+    text = 'v=DMARC1; p="none" \\ ' + "x" * 300  # longer than a single DNS string
+    web.ok("/dns/new", type="A", name="nas", value="192.168.1.20", ttl="300")
+    web.ok("/dns/new", type="A", name="NAS.ad.test.lan", value="192.168.1.21")
+    web.ok("/dns/new", type="AAAA", name="nas", value="FD00:0:0::20")
+    web.ok("/dns/new", type="CNAME", name="cloud.home", value="nas")
+    web.ok("/dns/new", type="CNAME", name="*.apps", value="www.example.com.")
+    web.ok("/dns/new", type="TXT", name="_dmarc", value=text)
+    web.ok("/dns/new", type="TXT", name="", value="site-verification=1")
+    assert sorted(dig("nas", "A")) == ["192.168.1.20", "192.168.1.21"] and dig("nas", "AAAA") == ["fd00::20"]
+    assert dig("cloud.home", "CNAME") == ["nas.ad.test.lan."] and dig("x.apps", "CNAME") == ["www.example.com."]
+    strings = re.findall(r'"((?:[^"\\]|\\.)*)"', dig("_dmarc", "TXT")[0])
+    assert "".join(re.sub(r"\\(.)", r"\1", s) for s in strings) == text
+    assert dig("", "TXT") == ['"site-verification=1"']
+
+    page = dns_page(web, "nas", "AAAA")
+    web.ok(page, value="fd00::20", ttl="60")
+    assert " 60 " in re.sub(r"\s+", " ", dc("dig", "+noall", "+answer", "@127.0.0.1", "nas.ad.test.lan", "AAAA")[1])
+    web.ok(page, value="fd00::21", ttl="60")
+    assert dig("nas", "AAAA") == ["fd00::21"]
+    assert web.get(page).status_code == 404, "the old value is gone"
+    assert "192.168.1.21" in web.get("/dns?q=192.168.1.21").text and "192.168.1.20" not in web.get("/dns?q=192.168.1.21").text
+
+    for name, kind in (("nas", "A"), ("nas", "A"), ("nas", "AAAA"), ("cloud.home", "CNAME"), ("*.apps", "CNAME"), ("_dmarc", "TXT")):
+        web.ok(dns_page(web, name, kind), action="delete")
+    web.ok("/dns/" + re.search(r'/dns/([0-9a-f]{32})">ad\.test\.lan<', web.get("/dns").text).group(1), action="delete")
+    assert dig("nas", "A") == [] and dig("", "TXT") == []
+
+
+def test_dns_rejects_invalid_records(web):
+    web.ok("/dns/new", type="A", name="host", value="192.168.1.30")
+    for message, kind, name, value in (
+            ("valid IPv4", "A", "x", "192.168.1.300"), ("valid IPv4", "A", "x", "fd00::1"),
+            ("valid IPv6", "AAAA", "x", "192.168.1.1"), ("valid IPv6", "AAAA", "x", "fe80::1%eth0"),
+            ("target host", "CNAME", "x", "a b"), ("target host", "CNAME", "x", ""), ("point to itself", "CNAME", "x", "x"),
+            ("without umlauts", "TXT", "x", "Grüße"), ("without umlauts", "TXT", "x", ""),
+            ("may only contain", "A", "büro", "192.168.1.1"), ("may only contain", "A", "a..b", "192.168.1.1"),
+            ("may only contain", "A", "a.*", "192.168.1.1"), ("may only contain", "A", "x,DC=y", "192.168.1.1"),
+            ("record type", "SRV", "x", "y"), ("already exists", "A", "host", "192.168.1.30"),
+            ("only record", "CNAME", "host", "nas"), ("domain itself", "CNAME", "", "nas")):
+        web.fails("/dns/new", message, type=kind, name=name, value=value)
+    web.fails("/dns/new", "Lifetime", type="A", name="x", value="192.168.1.1", ttl="-1")
+    web.fails(dns_page(web, "host", "A"), "valid IPv4", value="x")
+    web.ok(dns_page(web, "host", "A"), action="delete")
+
+
+def test_dns_protects_the_domain(web):
+    """Losing these records would lock out the PCs."""
+    for name in ("", "dc1", "DC1.ad.test.lan", "_ldap._tcp", "x._msdcs", "DomainDnsZones"):
+        web.fails("/dns/new", "domain itself", type="A", name=name, value="192.168.1.66")
+    before = dc("dig", "+short", "@127.0.0.1", "_ldap._tcp.ad.test.lan", "SRV")[1]
+    listed = web.get("/dns").text
+    assert "_ldap._tcp.ad.test.lan" in listed and not re.search(r'">(dc1|_ldap._tcp)\.ad\.test\.lan</a>', listed)
+    rid = hashlib.sha256(f"dc1\0A\0{dig('dc1', 'A')[0]}".encode()).hexdigest()[:32]
+    web.ok("/dns/new", type="A", name="token", value="192.168.1.40")  # any page with a form
+    page = dns_page(web, "token", "A")
+    token = re.search(r'name="csrf_token" value="([^"]+)"', web.get(page).text).group(1)
+    for data in ({"action": "delete"}, {"value": "192.168.1.66"}):
+        r = web.s.post(f"{URL}/dns/{rid}", data={"csrf_token": token, **data}, headers={"Referer": URL + page})
+        assert "domain needs this DNS record" in r.text, alerts(r)
+    web.ok(page, action="delete")
+    assert dc("dig", "+short", "@127.0.0.1", "_ldap._tcp.ad.test.lan", "SRV")[1] == before and dig("dc1", "A")
+
+
+def test_dns_shows_records_registered_by_pcs(web):
+    """Domain members update their own address. nsupdate does the same with a Kerberos ticket."""
+    commands = b"server dc1.ad.test.lan\nzone ad.test.lan\nupdate add pc-dyn.ad.test.lan 1200 A 192.168.1.77\nsend\n"
+    login_works("Administrator", PASSWORD)
+    code, out = dc("env", "KRB5CCNAME=/tmp/cc-test", "nsupdate", "-g", stdin=commands)
+    assert code == 0, out
+    row = re.search(r"<tr>(?:(?!</tr>).)*pc-dyn.*?</tr>", web.get("/dns").text, re.S).group(0)
+    assert "Automatic" in row
+    web.ok(dns_page(web, "pc-dyn", "A"), action="delete")
+
+    # Members may register anything. Text that is not UTF-8 crashes the Samba bindings.
+    def update(command):
+        return dc("env", "KRB5CCNAME=/tmp/cc-test", "nsupdate", "-g", stdin=b"server dc1.ad.test.lan\nzone ad.test.lan\n" + command + b"\nsend\n")[0]
+
+    assert update(b'update add odd.ad.test.lan 900 TXT "a\\255b"') == 0 and update(b"update add odd.ad.test.lan 900 MX 10 nas.ad.test.lan") == 0
+    text = web.get("/dns").text
+    assert r"a\xffb" in text and "10 nas.ad.test.lan" in text and '">odd.ad.test.lan</a>' not in text
+    assert update(b"update delete odd.ad.test.lan") == 0
+    assert "odd.ad.test.lan" not in web.get("/dns").text
+
+
 def test_password_policy(web):
     old = dict(length="7", history="24", max_age="42", threshold="0", duration="30", complexity="1")
     web.ok("/password-policy", **old | {"length": "12", "max_age": "0", "threshold": "10"})
@@ -301,7 +396,7 @@ def test_every_page_renders_in_german():
     german = Web(language="de")
     for path, title in (("/", "Übersicht"), ("/users", "Benutzer"), ("/users/new", "Benutzer anlegen"), ("/groups", "Gruppen"),
                         ("/computers", "Computer"), ("/ous", "Organisationseinheiten"), ("/printers", "Drucker"),
-                        ("/printers/new", "Drucker hinzufügen"), ("/gpos", "Gruppenrichtlinien"),
+                        ("/printers/new", "Drucker hinzufügen"), ("/dns", "DNS-Einträge"), ("/dns/new", "DNS-Eintrag anlegen"), ("/gpos", "Gruppenrichtlinien"),
                         ("/gpos/{31B2F340-016D-11D2-945F-00C04FB984F9}", "PC bei Inaktivität sperren"),
                         ("/password-policy", "Kennwortrichtlinie")):
         r = german.get(path)

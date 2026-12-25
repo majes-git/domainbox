@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DomainBox 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 21:52+0000\n"
+"POT-Creation-Date: 2026-12-25 20:42+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: \n"
 "Language: de\n"
@@ -112,6 +112,18 @@ msgstr "Computer „%(name)s“ deaktiviert."
 #, python-format
 msgid "Computer “%(name)s” deleted."
 msgstr "Computer „%(name)s“ gelöscht."
+
+#, python-format
+msgid "DNS record “%(name)s” deleted."
+msgstr "DNS-Eintrag „%(name)s“ gelöscht."
+
+#, python-format
+msgid "DNS record “%(name)s” saved."
+msgstr "DNS-Eintrag „%(name)s“ gespeichert."
+
+#, python-format
+msgid "DNS record “%(name)s” created."
+msgstr "DNS-Eintrag „%(name)s“ angelegt."
 
 #, python-format
 msgid "Organizational unit “%(name)s” deleted."
@@ -392,6 +404,51 @@ msgstr "Sperrschwelle"
 msgid "Lockout duration"
 msgstr "Sperrdauer"
 
+msgid "This DNS record no longer exists."
+msgstr "Diesen DNS-Eintrag gibt es nicht mehr."
+
+msgid "Please select a record type."
+msgstr "Bitte einen Eintragstyp auswählen."
+
+#, python-format
+msgid "The domain itself uses “%(name)s”. This record cannot be created here."
+msgstr "Die Domäne selbst verwendet „%(name)s“. Dieser Eintrag kann hier nicht angelegt werden."
+
+msgid "This DNS record already exists."
+msgstr "Diesen DNS-Eintrag gibt es bereits."
+
+#, python-format
+msgid "An alias (CNAME) must be the only record of a name, but “%(name)s” would have several."
+msgstr "Ein Alias (CNAME) muss der einzige Eintrag eines Namens sein, „%(name)s“ hätte aber mehrere."
+
+msgid "This kind of DNS record can only be changed with the Windows DNS console."
+msgstr "Diese Art von DNS-Eintrag lässt sich nur mit der Windows-DNS-Konsole ändern."
+
+msgid "The domain needs this DNS record. It cannot be changed here."
+msgstr "Die Domäne braucht diesen DNS-Eintrag. Er kann hier nicht geändert werden."
+
+msgid "The name may only contain letters, digits, hyphens, underscores and dots."
+msgstr "Der Name darf nur Buchstaben ohne Umlaute, Ziffern, Bindestriche, Unterstriche und Punkte enthalten."
+
+msgid "Please enter a valid IPv4 address, for example 192.168.1.20."
+msgstr "Bitte eine gültige IPv4-Adresse eingeben, zum Beispiel 192.168.1.20."
+
+msgid "Please enter a valid IPv6 address, for example fd00::20."
+msgstr "Bitte eine gültige IPv6-Adresse eingeben, zum Beispiel fd00::20."
+
+msgid "Please enter the name of the target host, for example nas or www.example.com."
+msgstr "Bitte den Namen des Zielrechners eingeben, zum Beispiel nas oder www.example.com."
+
+msgid "An alias cannot point to itself."
+msgstr "Ein Alias kann nicht auf sich selbst zeigen."
+
+#, python-format
+msgid "Please enter a text without umlauts or line breaks (at most %(limit)s characters)."
+msgstr "Bitte einen Text ohne Umlaute und Zeilenumbrüche eingeben (höchstens %(limit)s Zeichen)."
+
+msgid "Lifetime (TTL)"
+msgstr "Gültigkeitsdauer (TTL)"
+
 msgid "This policy does not exist."
 msgstr "Diese Richtlinie gibt es nicht."
 
@@ -453,6 +510,9 @@ msgstr "Gruppen"
 msgid "Computers"
 msgstr "Computer"
 
+msgid "DNS"
+msgstr "DNS"
+
 msgid "Organizational units"
 msgstr "Organisationseinheiten"
 
@@ -468,14 +528,17 @@ msgstr "Kennwortrichtlinie"
 msgid "Menu"
 msgstr "Menü"
 
-msgid "Sign out"
-msgstr "Abmelden"
-
 msgid "Main menu"
 msgstr "Hauptmenü"
 
+msgid "Sign out"
+msgstr "Abmelden"
+
 msgid "Cancel"
 msgstr "Abbrechen"
+
+msgid "Domain controller"
+msgstr "Domänencontroller"
 
 msgid "Enable"
 msgstr "Aktivieren"
@@ -488,9 +551,7 @@ msgstr "Löschen"
 
 #, python-format
 msgid "Delete computer “%(name)s”? The PC can then no longer sign in to the domain and has to join again."
-msgstr ""
-"Computer „%(name)s“ löschen? Der PC kann sich danach nicht mehr an der Domäne anmelden und muss neu "
-"beitreten."
+msgstr "Computer „%(name)s“ löschen? Der PC kann sich danach nicht mehr an der Domäne anmelden und muss neu beitreten."
 
 msgid "DNS name"
 msgstr "DNS-Name"
@@ -513,12 +574,8 @@ msgstr "Computer suchen"
 msgid "Prepare computer"
 msgstr "Computer vorbereiten"
 
-msgid ""
-"Joining the domain creates the computer account automatically. Prepare it if the PC should be in a specific"
-" organizational unit right away."
-msgstr ""
-"Beim Domänenbeitritt entsteht das Computerkonto von selbst. Vorbereiten lohnt sich, wenn der PC gleich in "
-"einer bestimmten Organisationseinheit stehen soll."
+msgid "Joining the domain creates the computer account automatically. Prepare it if the PC should be in a specific organizational unit right away."
+msgstr "Beim Domänenbeitritt entsteht das Computerkonto von selbst. Vorbereiten lohnt sich, wenn der PC gleich in einer bestimmten Organisationseinheit stehen soll."
 
 msgid "Computer name"
 msgstr "Computername"
@@ -534,9 +591,6 @@ msgstr "Speicherort"
 
 msgid "Status"
 msgstr "Status"
-
-msgid "Domain controller"
-msgstr "Domänencontroller"
 
 msgid "No computer found."
 msgstr "Kein Computer gefunden."
@@ -554,17 +608,11 @@ msgid "Add a Windows 11 PC"
 msgstr "Windows-11-PC aufnehmen"
 
 #, python-format
-msgid ""
-"On the PC, set %(ip)s as the only DNS server, or hand out this address through the DHCP server of your "
-"router."
+msgid "On the PC, set %(ip)s as the only DNS server, or hand out this address through the DHCP server of your router."
 msgstr "Am PC %(ip)s als einzigen DNS-Server eintragen, oder diese Adresse im DHCP-Server des Routers verteilen."
 
-msgid ""
-"Settings → Accounts → Access work or school → Connect → “Join this device to a local Active Directory "
-"domain”."
-msgstr ""
-"Einstellungen → Konten → Auf Arbeits- oder Schulkonto zugreifen → Verbinden → „Dieses Gerät einer lokalen "
-"Active Directory-Domäne beitreten“."
+msgid "Settings → Accounts → Access work or school → Connect → “Join this device to a local Active Directory domain”."
+msgstr "Einstellungen → Konten → Auf Arbeits- oder Schulkonto zugreifen → Verbinden → „Dieses Gerät einer lokalen Active Directory-Domäne beitreten“."
 
 #, python-format
 msgid "Enter %(realm)s as the domain, confirm with an admin account and restart."
@@ -592,6 +640,66 @@ msgstr "ändern"
 msgid "never"
 msgstr "nie"
 
+msgid "DNS records"
+msgstr "DNS-Einträge"
+
+msgid "Automatic"
+msgstr "Automatisch"
+
+msgid "Search DNS records"
+msgstr "DNS-Einträge suchen"
+
+msgid "Create DNS record"
+msgstr "DNS-Eintrag anlegen"
+
+#, python-format
+msgid "Names in the domain %(realm)s. Windows PCs register their own address, these records are marked “Automatic”."
+msgstr "Namen in der Domäne %(realm)s. Windows-PCs tragen ihre Adresse selbst ein, diese Einträge sind mit „Automatisch“ markiert."
+
+msgid "Type"
+msgstr "Typ"
+
+msgid "Value"
+msgstr "Wert"
+
+msgid "No DNS record found."
+msgstr "Kein DNS-Eintrag gefunden."
+
+msgid "No DNS records of your own yet."
+msgstr "Noch keine eigenen DNS-Einträge."
+
+msgid "Records of the domain controller"
+msgstr "Einträge des Domain Controllers"
+
+msgid "PCs find the domain through these records. They are maintained automatically and cannot be changed here."
+msgstr "Über diese Einträge finden die PCs die Domäne. Sie werden automatisch gepflegt und können hier nicht geändert werden."
+
+msgid "IPv4 address, for example 192.168.1.20"
+msgstr "IPv4-Adresse, zum Beispiel 192.168.1.20"
+
+msgid "IPv6 address, for example fd00::20"
+msgstr "IPv6-Adresse, zum Beispiel fd00::20"
+
+msgid "Alias: the name of the target host, for example nas or www.example.com"
+msgstr "Alias: der Name des Zielrechners, zum Beispiel nas oder www.example.com"
+
+msgid "Any text, without surrounding quotation marks"
+msgstr "Beliebiger Text, ohne umschließende Anführungszeichen"
+
+#, python-format
+msgid "Delete DNS record “%(name)s” (%(type)s)?"
+msgstr "DNS-Eintrag „%(name)s“ (%(type)s) löschen?"
+
+msgid "The PC registered this record itself and overwrites changes the next time it does so."
+msgstr "Der PC hat diesen Eintrag selbst angelegt und überschreibt Änderungen beim nächsten Mal."
+
+#, python-format
+msgid "For example nas for nas.%(zone)s. Leave empty for the domain itself."
+msgstr "Zum Beispiel nas für nas.%(zone)s. Leer lassen für die Domäne selbst."
+
+msgid "In seconds. Other devices remember the record for this long."
+msgstr "In Sekunden. So lange merken sich andere Geräte den Eintrag."
+
 msgid "Error"
 msgstr "Fehler"
 
@@ -603,6 +711,9 @@ msgstr "Zur Übersicht"
 
 msgid "Close"
 msgstr "Schließen"
+
+msgid "Active"
+msgstr "Aktiv"
 
 msgid "Disabled"
 msgstr "Deaktiviert"
@@ -659,9 +770,6 @@ msgstr "Weitere Registry-Werte"
 msgid "Key"
 msgstr "Schlüssel"
 
-msgid "Value"
-msgstr "Wert"
-
 #, python-format
 msgid "%(root)s, for example %(key)s"
 msgstr "%(root)s, zum Beispiel %(key)s"
@@ -669,17 +777,11 @@ msgstr "%(root)s, zum Beispiel %(key)s"
 msgid "Value name"
 msgstr "Wertname"
 
-msgid "Type"
-msgstr "Typ"
-
 msgid "Set value"
 msgstr "Wert setzen"
 
 msgid "not linked"
 msgstr "nicht verknüpft"
-
-msgid "Active"
-msgstr "Aktiv"
 
 msgid "Create policy"
 msgstr "Richtlinie anlegen"
@@ -724,17 +826,20 @@ msgstr "Keine Gruppe gefunden."
 msgid "Language"
 msgstr "Sprache"
 
+msgid "Sign in"
+msgstr "Anmelden"
+
 msgid "Sign in with an account that may manage the domain."
 msgstr "Mit einem Konto anmelden, das die Domäne verwalten darf."
 
 msgid "User name"
 msgstr "Benutzername"
 
+msgid "The first account is named “Administrator”."
+msgstr "Das erste Konto heißt „Administrator“."
+
 msgid "Password"
 msgstr "Passwort"
-
-msgid "Sign in"
-msgstr "Anmelden"
 
 msgid "Locked"
 msgstr "Gesperrt"
@@ -743,9 +848,7 @@ msgid "Move"
 msgstr "Verschieben"
 
 msgid "Folders for users and computers. Policies and printers can be assigned to a specific organizational unit."
-msgstr ""
-"Ordner für Benutzer und Computer. Richtlinien und Drucker lassen sich gezielt für eine Organisationseinheit"
-" festlegen."
+msgstr "Ordner für Benutzer und Computer. Richtlinien und Drucker lassen sich gezielt für eine Organisationseinheit festlegen."
 
 #, python-format
 msgid "Delete organizational unit “%(name)s”?"
@@ -833,9 +936,7 @@ msgid "If nothing is selected, all PCs get the printer."
 msgstr "Ohne Auswahl bekommen alle PCs den Drucker."
 
 msgid "These printers are set up on the Windows PCs at the next restart. PCs print directly to the device."
-msgstr ""
-"Diese Drucker werden auf den Windows-PCs beim nächsten Neustart eingerichtet. Die PCs drucken direkt auf "
-"das Gerät."
+msgstr "Diese Drucker werden auf den Windows-PCs beim nächsten Neustart eingerichtet. Die PCs drucken direkt auf das Gerät."
 
 #, python-format
 msgid "Policy “%(name)s” is disabled, printers are not deployed."
@@ -943,5 +1044,3 @@ msgstr "Benutzer suchen"
 msgid "No user found."
 msgstr "Kein Benutzer gefunden."
 
-msgid "The first account is named “Administrator”."
-msgstr "Das erste Konto heißt „Administrator“."

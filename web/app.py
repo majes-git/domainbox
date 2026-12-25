@@ -15,6 +15,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import auth
 import printers as printing
 from directory import GROUP_TYPES, DirectoryError, explain
+from dnszone import DEFAULT_TTL, TYPES as DNS_TYPES, DnsZone
 from gpo import REG_TYPES, GroupPolicies
 
 log = logging.getLogger("audit")
@@ -290,6 +291,35 @@ def create_app(behind_proxy=False):
         else:
             abort(400)
         return redirect(url_for("computer", guid=guid))
+
+    # --- DNS ---------------------------------------------------------------------
+    @app.get("/dns")
+    def dns():
+        items = DnsZone(g.d).all(query())
+        return render_template("dns.html", items=[r for r in items if not r["system"]],
+                               system=[r for r in items if r["system"]], q=query())
+
+    @app.route("/dns/new", methods=["GET", "POST"], defaults={"rid": None})
+    @app.route("/dns/<rid>", methods=["GET", "POST"])
+    def dns_record(rid):
+        zone, form = DnsZone(g.d), request.form
+        record = zone.get(rid) if rid else None
+        if request.method == "POST":
+            if record and form.get("action") == "delete":
+                done = attempt(N_("DNS record “%(name)s” deleted."), dns_label(record), zone.delete, record)
+            elif record:
+                done = attempt(N_("DNS record “%(name)s” saved."), dns_label(record | {"value": form.get("value", "")}), zone.save, record, form)
+            else:
+                label = dns_label({"fqdn": form.get("name", "").strip() or "@", "type": form.get("type", ""), "value": form.get("value", "")})
+                done = attempt(N_("DNS record “%(name)s” created."), label, zone.create, form)
+            if done:
+                return redirect(url_for("dns"))
+        values = form if form and form.get("action") != "delete" else record or {"type": "A", "ttl": DEFAULT_TTL}
+        return render_template("dns_record.html", r=record, form=values, types=DNS_TYPES, zone=zone.name)
+
+    def dns_label(record):
+        value = record["value"].strip()
+        return f"{record['fqdn']} {record['type']} {value[:60]}{'…' if len(value) > 60 else ''}"
 
     # --- Organizational units ----------------------------------------------------
     @app.route("/ous", methods=["GET", "POST"])

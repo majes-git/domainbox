@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ _('DNS records') }}{% endblock %}
+{% macro flags(r) %}{% if r.dynamic %}<span class="tag">{{ _('Automatic') }}</span>{% endif %}{% endmacro %}
+{% block content %}
+<div class="head"><h1 class="title">{{ _('DNS records') }} <span class="count">{{ items|length }}</span></h1>{{ m.search(q, _('Search DNS records')) }}<a class="btn btn-primary" href="{{ url_for('dns_record') }}">{{ _('Create DNS record') }}</a></div>
+<p class="lead-text">{{ _('Names in the domain %(realm)s. Windows PCs register their own address, these records are marked “Automatic”.', realm=config.REALM) }}</p>
+<div class="panel flush table-responsive"><table class="table table-hover align-middle dns">
+  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Type') }}</th><th>{{ _('Value') }}</th><th class="d-none d-md-table-cell"></th></tr></thead>
+  <tbody>{% for r in items %}<tr><td class="text-break"><div class="named">{{ m.tile('globe2') }}{% if r.editable %}<a href="{{ url_for('dns_record', rid=r.id) }}">{{ r.fqdn }}</a>{% else %}<span>{{ r.fqdn }}</span>{% endif %}</div></td><td><span class="tag muted">{{ r.type }}</span></td><td class="text-break address">{{ r.value|truncate(120) }}</td><td class="d-none d-md-table-cell text-end">{{ flags(r) }}</td></tr>
+  {% else %}{{ m.empty(4, 'globe2', _('No DNS record found.') if q else _('No DNS records of your own yet.')) }}{% endfor %}</tbody>
+</table></div>
+{% if system %}<details class="system"{{ ' open' if q }}><summary class="list-title">{{ _('Records of the domain controller') }} <span class="count">{{ system|length }}</span></summary>
+<p>{{ _('PCs find the domain through these records. They are maintained automatically and cannot be changed here.') }}</p>
+<div class="panel flush table-responsive"><table class="table align-middle">
+  <thead><tr><th>{{ _('Name') }}</th><th>{{ _('Type') }}</th><th>{{ _('Value') }}</th></tr></thead>
+  <tbody>{% for r in system %}<tr><td class="text-break">{{ r.fqdn }}</td><td><span class="tag muted">{{ r.type }}</span></td><td class="text-break">{{ r.value }}</td></tr>{% endfor %}</tbody>
+</table></div></details>{% endif %}
+{% endblock %}

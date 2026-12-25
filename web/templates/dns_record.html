@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}{% block title %}{{ r.fqdn if r else _('Create DNS record') }}{% endblock %}
+{% set hints = {'A': _('IPv4 address, for example 192.168.1.20'), 'AAAA': _('IPv6 address, for example fd00::20'), 'CNAME': _('Alias: the name of the target host, for example nas or www.example.com'), 'TXT': _('Any text, without surrounding quotation marks')} %}
+{% block content %}
+{{ m.back('dns', _('DNS records')) }}
+<div class="head"><div class="title">{% if r %}{{ m.tile('globe2') }}{% endif %}<h1>{{ r.fqdn if r else _('Create DNS record') }}</h1>{% if r %}<span class="tag muted">{{ r.type }}</span>{% endif %}</div>{% if r and r.editable %}<div class="actions">{{ m.action('delete', _('Delete'), 'outline-danger', _('Delete DNS record “%(name)s” (%(type)s)?', name=r.fqdn, type=r.type)) }}</div>{% endif %}</div>
+{% if r and not r.editable %}<div class="alert alert-warning">{{ _('The domain needs this DNS record. It cannot be changed here.') if r.system else _('This kind of DNS record can only be changed with the Windows DNS console.') }}</div>{% endif %}
+{% if r and r.dynamic %}<div class="alert alert-warning">{{ _('The PC registered this record itself and overwrites changes the next time it does so.') }}</div>{% endif %}
+<div class="panel narrow"><form method="post" class="row g-3">{{ m.csrf() }}
+  {% if not r %}
+  <fieldset class="col-12"><legend class="form-label fs-6">{{ _('Type') }}</legend>
+    {% for t in types %}<div class="form-check option"><input class="form-check-input" type="radio" name="type" id="t-{{ t }}" value="{{ t }}"{{ ' checked' if form.type == t }}><label class="form-check-label" for="t-{{ t }}">{{ t }}<span class="form-text d-block mt-0">{{ hints[t] }}</span></label></div>{% endfor %}
+  </fieldset>
+  {{ m.field('name', _('Name'), form.name, help=_('For example nas for nas.%(zone)s. Leave empty for the domain itself.', zone=zone)) }}
+  {% endif %}
+  {{ m.field('value', _('Value'), form.value, required=true, help=hints.get(r.type, '') if r else '', col='col-12' if r else 'col-md-6') }}
+  {{ m.field('ttl', _('Lifetime (TTL)'), form.ttl|string, type='number', help=_('In seconds. Other devices remember the record for this long.')) }}
+  {% if not r or r.editable %}<div class="col-12"><button class="btn btn-primary">{{ _('Save') if r else _('Create') }}</button> <a class="btn btn-link" href="{{ url_for('dns') }}">{{ _('Cancel') }}</a></div>{% endif %}
+</form></div>
+{% endblock %}
